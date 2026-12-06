@@ -1,0 +1,14 @@
+# Optional Render Blueprint. You can also create the service by hand (see README).
+services:
+  - type: web
+    name: volt-arena
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: NODE_ENV
+        value: production

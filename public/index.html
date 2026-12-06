@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volt Arena</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "/vendor/three/build/three.module.js",
+  "three/addons/": "/vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ============ MAIN MENU ============ -->
+<div id="menu" class="overlay">
+  <div class="menu-card">
+    <div class="brand"><span class="bolt">⚡</span> VOLT ARENA</div>
+    <p class="tagline">Fast slides, four weapons, one arena. Make a room, send the code, fight your friends.</p>
+
+    <label class="field"><span>Your name</span>
+      <input id="nameInput" maxlength="16" placeholder="Player" autocomplete="off">
+    </label>
+
+    <div class="menu-grid">
+      <section>
+        <h3>Host a match</h3>
+        <label class="field"><span>Mode</span><select id="modeSelect"></select></label>
+        <button id="createBtn" class="btn primary">Create room</button>
+      </section>
+      <section>
+        <h3>Join a friend</h3>
+        <label class="field"><span>Room code</span>
+          <input id="codeInput" maxlength="8" placeholder="ABCDE" autocomplete="off" spellcheck="false">
+        </label>
+        <button id="joinBtn" class="btn">Join room</button>
+      </section>
+    </div>
+
+    <div id="menuError" class="menu-error" hidden></div>
+    <div class="menu-foot">
+      <span class="conn"><i id="connDot" class="dot"></i><span id="connText">Connecting…</span></span>
+      <button id="menuSettingsBtn" class="link">Settings</button>
+    </div>
+    <p class="hint">Free servers go to sleep when idle. The first connection after a quiet spell can take up to a minute.</p>
+  </div>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" hidden>
+  <div id="topbar">
+    <div id="scoreLeft" class="score"></div>
+    <div class="clock"><div id="timer">5:00</div><div id="matchStatus"></div></div>
+    <div id="scoreRight" class="score"></div>
+  </div>
+
+  <div id="roomPill"><span>Room</span><b id="roomCodeHud">-----</b><button id="copyCodeHud" title="Copy room code">Copy</button></div>
+  <div id="netInfo"><span id="pingText"></span><span id="fpsText"></span></div>
+  <div id="killfeed"></div>
+
+  <div id="crosshair"><i class="ch t"></i><i class="ch b"></i><i class="ch l"></i><i class="ch r"></i><i class="ch dot"></i></div>
+  <svg id="hitmarker" viewBox="-20 -20 40 40" width="64" height="64">
+    <g stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+      <line x1="-12" y1="-12" x2="-5" y2="-5"/><line x1="12" y1="-12" x2="5" y2="-5"/>
+      <line x1="-12" y1="12" x2="-5" y2="5"/><line x1="12" y1="12" x2="5" y2="5"/>
+    </g>
+  </svg>
+  <div id="banner"></div>
+  <div id="dmgIndicators"></div>
+  <div id="damageNumbers"></div>
+  <div id="damageVignette"></div>
+  <div id="scope"><div class="scope-ring"></div><i class="sx"></i><i class="sy"></i></div>
+
+  <div id="healthBox">
+    <div class="hp-top"><span class="hp-label">Health</span><b id="hpText">100</b></div>
+    <div class="hp-bar"><div id="hpFill"></div></div>
+  </div>
+
+  <div id="ammoBox">
+    <div id="weaponSlots"></div>
+    <div class="ammo-row"><span id="weaponName">SMG</span><b id="ammoMag">30</b><span class="sep">/</span><span id="ammoReserve">120</span></div>
+    <div id="reloadText"></div>
+  </div>
+
+  <div id="deathScreen"><div id="deathTitle">Eliminated</div><div id="deathText"></div></div>
+  <div id="scoreboard"><div class="sb-card"><div id="sbTitle"></div><table id="sbTable"></table><div class="sb-hint">Hold Tab</div></div></div>
+</div>
+
+<!-- ============ MATCH END ============ -->
+<div id="matchEnd" class="overlay" hidden>
+  <div class="menu-card">
+    <div class="brand" id="matchEndTitle">Match over</div>
+    <table id="matchEndTable"></table>
+    <p class="hint" id="matchEndNext"></p>
+  </div>
+</div>
+
+<!-- ============ PAUSE / SETTINGS / ROOM ============ -->
+<div id="pause" class="overlay" hidden>
+  <div class="menu-card wide">
+    <div class="tabs" id="pauseTabs">
+      <button data-tab="room" class="on">Room</button>
+      <button data-tab="gameplay">Gameplay</button>
+      <button data-tab="audio">Audio</button>
+      <button data-tab="video">Video</button>
+      <button data-tab="crosshair">Crosshair</button>
+      <button data-tab="controls">Controls</button>
+    </div>
+    <div id="tab-room" class="tab on">
+      <div class="room-head">
+        <div><span class="muted">Room code</span><div id="roomCodeBig">-----</div></div>
+        <button id="copyCodeBtn" class="btn">Copy code</button>
+      </div>
+      <div class="muted" id="roomMeta"></div>
+      <div id="playerList"></div>
+      <div class="host-tools" id="hostTools">
+        <label class="field inline"><span>Mode</span><select id="roomModeSelect"></select></label>
+        <button id="applyModeBtn" class="btn">Apply &amp; restart match</button>
+        <button id="restartBtn" class="btn">Restart match</button>
+      </div>
+    </div>
+    <div id="tab-gameplay" class="tab"></div>
+    <div id="tab-audio" class="tab"></div>
+    <div id="tab-video" class="tab"></div>
+    <div id="tab-crosshair" class="tab"><canvas id="crossPreview" width="180" height="120"></canvas></div>
+    <div id="tab-controls" class="tab">
+      <table class="keys">
+        <tr><td>Move</td><td>W A S D</td></tr><tr><td>Sprint</td><td>Shift</td></tr>
+        <tr><td>Jump</td><td>Space</td></tr><tr><td>Slide</td><td>C (or Ctrl)</td></tr>
+        <tr><td>Fire / Aim</td><td>Left / Right mouse</td></tr><tr><td>Reload</td><td>R</td></tr>
+        <tr><td>Weapons</td><td>1 SMG · 2 Shotgun · 3 Sniper · 4 RPG · wheel · Q</td></tr>
+        <tr><td>Scoreboard</td><td>Hold Tab</td></tr><tr><td>Menu</td><td>Esc</td></tr>
+      </table>
+      <p class="hint">Tip: Ctrl+W closes a browser tab, so use C to slide while moving forward.</p>
+    </div>
+    <div class="pause-actions">
+      <button id="resumeBtn" class="btn primary">Resume</button>
+      <button id="leaveBtn" class="btn danger">Leave room</button>
+    </div>
+  </div>
+</div>
+
+<div id="clickPrompt" hidden>Click to capture the mouse</div>
+<div id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>
