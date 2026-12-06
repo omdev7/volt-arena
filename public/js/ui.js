@@ -26,6 +26,9 @@ export class UI {
       for (const sel of [$('modeSelect'), $('roomModeSelect')]) { const o = document.createElement('option'); o.value = id; o.textContent = `${m.label} (up to ${m.maxPlayers})`; sel.appendChild(o); }
     }
     $('nameInput').value = settings.get('name');
+    $('menuQuality').value = settings.get('quality'); $('menuFps').value = String(settings.get('fpsCap'));
+    $('menuQuality').onchange = (e) => settings.set('quality', e.target.value);
+    $('menuFps').onchange = (e) => settings.set('fpsCap', parseInt(e.target.value, 10));
     $('nameInput').addEventListener('input', (e) => settings.set('name', e.target.value.slice(0, 16)));
     $('codeInput').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
     $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
@@ -40,7 +43,11 @@ export class UI {
     $('restartBtn').onclick = () => h.onRestart();
     for (const b of document.querySelectorAll('#pauseTabs button')) b.onclick = () => { audio.play('click'); this.tab(b.dataset.tab); };
     this.buildSettings();
-    settings.onChange((k) => { if (k.startsWith('cross')) this.applyCrosshair(); });
+    settings.onChange((k) => {
+      if (k.startsWith('cross')) this.applyCrosshair();
+      if (k === 'quality') { $('menuQuality').value = settings.get('quality'); document.querySelectorAll('#tab-video select')[0].value = settings.get('quality'); }
+      if (k === 'fpsCap') { $('menuFps').value = String(settings.get('fpsCap')); document.querySelectorAll('#tab-video select')[1].value = String(settings.get('fpsCap')); }
+    });
     this.applyCrosshair();
   }
 
@@ -49,7 +56,7 @@ export class UI {
     const rows = {
       gameplay: [['range', 'Mouse sensitivity', 'sens', 0.1, 5, 0.05], ['range', 'Field of view', 'fov', 60, 120, 1], ['range', 'Aim smoothing', 'smoothing', 0, 0.9, 0.05], ['check', 'Invert Y axis', 'invertY'], ['check', 'Head bob', 'headBob'], ['check', 'Speed FOV and slide tilt', 'fovKick']],
       audio: [['range', 'Master volume', 'master', 0, 1, 0.01], ['range', 'Music volume', 'music', 0, 1, 0.01], ['range', 'Effects volume', 'sfx', 0, 1, 0.01]],
-      video: [['select', 'Graphics quality', 'quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low (fastest)']]]],
+      video: [['select', 'Graphics quality', 'quality', [['low', 'Low (coolest)'], ['medium', 'Medium'], ['high', 'High']]], ['select', 'Frame rate limit', 'fpsCap', [['30', '30 FPS (coolest)'], ['60', '60 FPS']]]],
       crosshair: [['color', 'Colour', 'cross.color'], ['range', 'Length', 'cross.size', 2, 24, 1], ['range', 'Gap', 'cross.gap', 0, 16, 1], ['range', 'Thickness', 'cross.thickness', 1, 6, 1], ['range', 'Opacity', 'cross.opacity', 0.2, 1, 0.05], ['check', 'Centre dot', 'cross.dot'], ['check', 'Outline', 'cross.outline']],
     };
     const get = (k) => (k.startsWith('cross.') ? settings.data.cross[k.slice(6)] : settings.get(k));
@@ -69,7 +76,7 @@ export class UI {
           inp = document.createElement('input'); inp.type = 'checkbox'; inp.checked = !!get(key); inp.onchange = () => settings.set(key, inp.checked); row.appendChild(inp);
         } else if (type === 'select') {
           inp = document.createElement('select'); for (const [v, t] of r[3]) { const o = document.createElement('option'); o.value = v; o.textContent = t; inp.appendChild(o); }
-          inp.value = get(key); inp.onchange = () => settings.set(key, inp.value); row.appendChild(inp); row.appendChild(document.createElement('span'));
+          inp.value = String(get(key)); inp.onchange = () => settings.set(key, key === 'fpsCap' ? parseInt(inp.value, 10) : inp.value); row.appendChild(inp); row.appendChild(document.createElement('span'));
         } else if (type === 'color') {
           inp = document.createElement('input'); inp.type = 'color'; inp.value = get(key); inp.oninput = () => settings.set(key, inp.value); row.appendChild(inp); row.appendChild(document.createElement('span'));
         }

@@ -13,7 +13,7 @@ import { Combat } from './combat.js';
 import { UI, errText } from './ui.js';
 
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.get('quality') === 'high', powerPreference: 'default' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.autoClear = false;
@@ -29,12 +29,15 @@ const net = new Net();
 const player = new LocalPlayer(camera, canvas);
 const combat = new Combat({ net, vm, player, camera, ui });
 
+const perf = { t: 0, n: 0 };
 const G = { inRoom: false, code: '', me: null, info: null, killer: null, leaving: false };
 
 // ------------------------------------------------------------------ renderer / quality
+let degrade = 1;   // extra resolution reduction applied automatically if the device struggles
 function applyQuality() {
   const q = settings.get('quality');
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.25 : 1));
+  const base = q === 'high' ? 1.25 : q === 'medium' ? 1 : 0.75;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, base) * degrade);
   arena.applyQuality(q); fx.setQuality(q);
   renderer.setSize(innerWidth, innerHeight, false);
 }
@@ -43,7 +46,7 @@ function resize() {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); vm.resize(camera.aspect);
 }
 addEventListener('resize', resize);
-settings.onChange((k) => { if (k === 'quality') applyQuality(); });
+settings.onChange((k) => { if (k === 'quality') { degrade = 1; perf.t = 0; perf.n = 0; applyQuality(); } });
 applyQuality(); resize();
 
 // ------------------------------------------------------------------ helpers
@@ -215,9 +218,23 @@ function lookAtKiller(dt) {
   player.yaw += d * k; player.pitch += (tp - player.pitch) * k;
 }
 
+function autoDegrade(dt) {
+  perf.t += dt; perf.n++;
+  if (perf.t < 3) return;
+  const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+  if (fps >= 20) return;
+  const q = settings.get('quality');
+  if (q === 'high') { settings.set('quality', 'medium'); ui.toast('Running slowly - lowered graphics to Medium'); }
+  else if (q === 'medium') { settings.set('quality', 'low'); ui.toast('Running slowly - lowered graphics to Low'); }
+  else if (degrade > 0.55) { degrade = 0.6; applyQuality(); ui.toast('Still slow - lowered resolution. Close other tabs/programs if possible.', 5000); }
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
+  if (document.hidden) { last = now; return; }                         // do nothing while the tab is in the background
+  if (now - last < 1000 / settings.get('fpsCap') - 2) return;          // frame-rate limit (default 30) keeps laptops cool
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  autoDegrade(dt);
   if (G.inRoom) {
     player.update(dt);
     combat.update(dt);
