@@ -17,6 +17,7 @@ export class LocalPlayer {
     this.yaw = 0; this.pitch = 0; this.viewYaw = 0; this.viewPitch = 0;
     this.alive = false; this.locked = false; this.keys = {}; this.fireHeld = false; this.adsHeld = false;
     this.ack = 0; this.acc = 0; this.h = {};
+    this.touch = false; this.tmove = { x: 0, y: 0 }; this.tSprint = false; this.tJump = false; this.tSlide = false;
     this.recoilP = 0; this.recoilY = 0; this.recRate = 8; this.zoomDiv = 1;
     this.eyeH = GAME.eyeStand; this.stepOff = 0; this.landDip = 0; this.bob = 0; this.roll = 0; this.stepDist = 0; this.fovKick = 0; this.flinch = 0;
     this.bind();
@@ -43,10 +44,8 @@ export class LocalPlayer {
     });
     document.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.code === 'Tab') { e.preventDefault(); this.h.onScoreboard?.(false); } });
     document.addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
-      const sc = 0.0022 * settings.get('sens') / this.zoomDiv;
-      this.yaw -= e.movementX * sc;
-      this.pitch = clamp(this.pitch - e.movementY * sc * (settings.get('invertY') ? -1 : 1), -1.5, 1.5);
+      if (!this.locked || this.touch) return;
+      this.look(e.movementX, e.movementY);
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.locked) return;
@@ -58,8 +57,19 @@ export class LocalPlayer {
     document.addEventListener('wheel', (e) => { if (this.locked && Math.abs(e.deltaY) > 0) this.h.onWheel?.(e.deltaY > 0 ? 1 : -1); }, { passive: true });
   }
 
-  lock() { try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => this.h.onLockError?.()); } catch { this.h.onLockError?.(); } }
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  look(dx, dy) {
+    const sc = 0.0022 * settings.get('sens') / this.zoomDiv;
+    this.yaw -= dx * sc;
+    this.pitch = clamp(this.pitch - dy * sc * (settings.get('invertY') ? -1 : 1), -1.5, 1.5);
+  }
+
+  lock() {
+    if (this.touch) { this.locked = true; this.h.onLock?.(true); return; }   // phones: no pointer lock needed
+    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => this.h.onLockError?.()); } catch { this.h.onLockError?.(); } }
+  unlock() {
+    if (this.touch) { if (this.locked) { this.locked = false; this.keys = {}; this.fireHeld = false; this.adsHeld = false; this.h.onLock?.(false); } return; }
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
 
   respawn(x, y, z, yaw, ack) {
     this.s = createMoveState(x, y, z); this.prev = { x, y, z };
@@ -81,8 +91,10 @@ export class LocalPlayer {
     this.acc = Math.min(this.acc + dt, 0.1);
     const k = this.locked ? this.keys : {};
     const inp = {
-      mx: (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), mz: (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0),
-      jump: !!k.Space, sprint: !!(k.ShiftLeft || k.ShiftRight) && !this.adsHeld, slide: !!(k.KeyC || k.ControlLeft || k.ControlRight), yaw: this.yaw,
+      mx: Math.max(-1, Math.min(1, (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + (this.locked ? this.tmove.x : 0))),
+      mz: Math.max(-1, Math.min(1, (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0) - (this.locked ? this.tmove.y : 0))),
+      jump: !!k.Space || (this.locked && this.tJump), sprint: (!!(k.ShiftLeft || k.ShiftRight) || (this.locked && this.tSprint)) && !this.adsHeld,
+      slide: !!(k.KeyC || k.ControlLeft || k.ControlRight) || (this.locked && this.tSlide), yaw: this.yaw,
     };
     while (this.acc >= STEP) {
       const s = this.s, py = s.y, wasGround = s.onGround;

@@ -21,6 +21,9 @@ A fast first-person arena shooter you play in the browser with friends. Real onl
 `WASD` move · `Shift` sprint · `Space` jump · `C`/`Ctrl` slide · mouse aim · `LMB` fire · `RMB` aim/scope · `R` reload · `1-4`/wheel/`Q` weapons · `Tab` scoreboard · `Esc` menu.
 (Ctrl+W closes a browser tab – prefer `C` to slide while running forward.)
 
+## Phones and tablets
+Open the same web address on a phone. Touch controls turn on automatically: **left thumb** = floating joystick (push to the edge to sprint), **right thumb** drag = look, buttons for **FIRE, JUMP, SLIDE, AIM (tap to toggle), R (reload)**, tap the weapon names (top-left) to switch, **TAB** = scoreboard, **☰** = menu. Hold the phone sideways; the game asks you to rotate if it is upright. Phones default to Low graphics at 30 FPS. Add `?touch=1` to the address to force touch controls on, `?touch=0` to turn them off. Note: iPhone Safari cannot go fullscreen; use Share → Add to Home Screen for a fullscreen app-style window. Mobile support is untested on real devices.
+
 ## Run it on your own computer
 Needs [Node.js 18.18+](https://nodejs.org) (the LTS download is fine).
 ```bash

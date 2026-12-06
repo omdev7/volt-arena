@@ -153,7 +153,7 @@ export class UI {
   }
   setSlots(slot) {
     const host = $('weaponSlots');
-    if (!host.children.length) WEAPON_ORDER.forEach((id, i) => { const s = document.createElement('div'); s.className = 'slot'; s.textContent = `${i + 1} ${WEAPONS[id].name}`; host.appendChild(s); });
+    if (!host.children.length) WEAPON_ORDER.forEach((id, i) => { const s = document.createElement('div'); s.className = 'slot'; s.textContent = `${i + 1} ${WEAPONS[id].name}`; s.onclick = () => this.h.onSlot?.(i); host.appendChild(s); });
     [...host.children].forEach((c, i) => c.classList.toggle('on', i === slot));
   }
   setScope(on) { $('scope').classList.toggle('on', on); $('crosshair').style.display = on ? 'none' : ''; }

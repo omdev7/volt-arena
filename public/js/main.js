@@ -11,6 +11,7 @@ import { RemotePlayers } from './remotePlayers.js';
 import { LocalPlayer } from './player.js';
 import { Combat } from './combat.js';
 import { UI, errText } from './ui.js';
+import { Touch, IS_TOUCH } from './touch.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.get('quality') === 'high', powerPreference: 'default' });
@@ -28,6 +29,15 @@ const ui = new UI();
 const net = new Net();
 const player = new LocalPlayer(camera, canvas);
 const combat = new Combat({ net, vm, player, camera, ui });
+player.touch = IS_TOUCH;
+document.body.classList.toggle('touch', IS_TOUCH);
+const touch = IS_TOUCH ? new Touch(player) : null;
+function goFullscreen() {
+  if (!IS_TOUCH) return;
+  const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+  try { const r = f && f.call(d); if (r && r.catch) r.catch(() => {}); } catch { /* not supported (e.g. iPhone Safari) */ }
+  try { const r = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (r && r.catch) r.catch(() => {}); } catch { /* ignore */ }
+}
 
 const perf = { t: 0, n: 0 };
 const G = { inRoom: false, code: '', me: null, info: null, killer: null, leaving: false };
@@ -68,6 +78,7 @@ function spawnLocal(sp) {
 }
 
 function enterRoom(res) {
+  document.body.classList.add('inroom');
   G.inRoom = true; G.code = res.code; G.me = res.you; G.info = res.room; G.leaving = false;
   net.session = { code: res.code, token: res.you.token };
   remote.clear(); ui.menuError(''); ui.showMenu(false); ui.showHud(true); ui.hideMatchEnd();
@@ -80,6 +91,7 @@ function enterRoom(res) {
 }
 
 function leaveLocal(msg) {
+  document.body.classList.remove('inroom');
   G.inRoom = false; G.leaving = true; net.session = null; G.info = null;
   remote.clear(); player.alive = false; combat.stop(); player.unlock(); audio.slideStop();
   ui.leftRoom(); ui.showHud(false); ui.showPause(false); ui.hideMatchEnd(); ui.death(false); ui.scoreboard(false); ui.setScope(false); ui.clickPrompt(false);
@@ -96,11 +108,13 @@ async function copyCode() {
 // ------------------------------------------------------------------ UI actions
 ui.init({
   onCreate(name, mode) {
+    goFullscreen();
     ui.menuBusy(true); ui.menuError('');
     if (!net.connected) ui.menuError('Connecting to the server… this can take up to a minute on free hosting.');
     net.emit('room:create', { name, mode }, (res) => { ui.menuBusy(false); if (!res || !res.ok) return ui.menuError(errText(res && res.error)); enterRoom(res); });
   },
   onJoin(name, code) {
+    goFullscreen();
     ui.menuBusy(true); ui.menuError('');
     if (!net.connected) ui.menuError('Connecting to the server… this can take up to a minute on free hosting.');
     net.emit('room:join', { name, code }, (res) => { ui.menuBusy(false); if (!res || !res.ok) return ui.menuError(errText(res && res.error)); enterRoom(res); });
@@ -108,6 +122,7 @@ ui.init({
   onResume() { if (!G.inRoom) { ui.showPause(false); return; } ui.showPause(false); player.lock(); },
   onLeave() { net.emit('room:leave'); leaveLocal(); },
   onCopy: copyCode,
+  onSlot: (i) => combat.switchTo(i),
   onApplyMode(mode) { net.emit('room:setMode', { mode }, (r) => ui.toast(r && r.ok ? 'Mode changed - new match started' : errText(r && r.error))); },
   onRestart() { net.emit('room:restart', {}, (r) => ui.toast(r && r.ok ? 'Match restarted' : errText(r && r.error))); },
 });
@@ -117,6 +132,7 @@ if (urlCode) document.getElementById('codeInput').value = urlCode.toUpperCase().
 // ------------------------------------------------------------------ player input hooks
 player.h = {
   onLock(locked) {
+    touch?.show(locked && G.inRoom);
     if (locked) { ui.showPause(false); ui.clickPrompt(false); audio.unlock(); }
     else if (G.inRoom && !G.leaving) ui.showPause(true, 'room');
   },
@@ -130,6 +146,7 @@ player.h = {
 };
 document.addEventListener('click', () => { audio.unlock(); if (G.inRoom && !player.locked && !ui.pauseOpen) player.lock(); });
 document.addEventListener('keydown', () => audio.unlock());
+document.addEventListener('pointerdown', () => audio.unlock());
 
 // ------------------------------------------------------------------ network events
 net.h = {

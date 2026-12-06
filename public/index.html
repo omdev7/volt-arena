@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d1424">
 <title>Volt Arena</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +25,7 @@
 <div id="menu" class="overlay">
   <div class="menu-card">
     <div class="brand"><span class="bolt">⚡</span> VOLT ARENA</div>
-    <p class="tagline">Fast slides, four weapons, one arena. Make a room, send the code, fight your friends.</p>
+    <p class="tagline">Fast slides, four weapons, one arena. Make a room, send the code, fight your friends. Works on laptops (keyboard + mouse) and phones (touch controls).</p>
 
     <label class="field"><span>Your name</span>
       <input id="nameInput" maxlength="16" placeholder="Player" autocomplete="off">
@@ -154,6 +157,7 @@
   </div>
 </div>
 
+<div id="rotate"><div>↻<br>Rotate your phone sideways to play</div></div>
 <div id="clickPrompt" hidden>Click to capture the mouse</div>
 <div id="toast"></div>
 

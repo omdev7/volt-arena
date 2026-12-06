@@ -123,3 +123,42 @@ td { padding: 7px 8px; text-align: right; border-top: 1px solid var(--line); } t
 #toast.on { opacity: 1; }
 
 .safe-box { margin-top: 16px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(56,214,255,.07); } .safe-box .field { margin-bottom: 8px; }
+
+/* ---------- mobile / touch ---------- */
+html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+body.touch, body.touch canvas#game { touch-action: none; }
+#rotate { display: none; position: fixed; inset: 0; z-index: 60; background: var(--ink); place-items: center; text-align: center; font-family: var(--display); font-size: 22px; line-height: 1.6; padding: 24px; }
+#rotate div { font-size: 22px; } 
+@media (orientation: portrait) { body.touch.inroom #rotate { display: grid; } }
+#touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; font-family: var(--display); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#joyZone { position: absolute; left: 0; bottom: 0; width: 42%; height: 72%; pointer-events: auto; touch-action: none; }
+#joyHint { position: absolute; left: 10vh; bottom: 12vh; width: 22vh; height: 22vh; border-radius: 50%; border: 2px dashed rgba(255,255,255,.35); }
+#joyBase { display: none; position: fixed; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.45); pointer-events: none; }
+#joyKnob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.55); transform: translate(-50%, -50%); }
+#lookZone { position: absolute; right: 0; top: 0; width: 58%; height: 100%; pointer-events: auto; touch-action: none; }
+.tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(14,22,42,.55); color: #fff; font-family: var(--display); font-weight: 700; letter-spacing: .04em; display: grid; place-items: center; padding: 0; user-select: none; -webkit-user-select: none; }
+.tb.on { background: rgba(255,106,43,.75); border-color: #fff; }
+#tbFire { right: 3vh; bottom: 14vh; width: 24vh; height: 24vh; font-size: 3.4vh; background: rgba(255,106,43,.5); }
+#tbJump { right: 30vh; bottom: 5vh; width: 17vh; height: 17vh; font-size: 2.4vh; }
+#tbAds { right: 29vh; bottom: 25vh; width: 15vh; height: 15vh; font-size: 2.2vh; }
+#tbSlide { right: 4vh; bottom: 42vh; width: 16vh; height: 16vh; font-size: 2.2vh; }
+#tbReload { right: 47vh; bottom: 16vh; width: 13vh; height: 13vh; font-size: 2.6vh; }
+#tbTop { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; pointer-events: none; }
+#tbTop .tb { position: static; width: 44px; height: 44px; font-size: 15px; pointer-events: auto; }
+body.touch #roomPill, body.touch #netInfo { display: none; }
+body.touch #topbar { top: 6px; transform: translateX(-50%) scale(.8); transform-origin: top center; }
+body.touch #killfeed { top: 62px; right: 10px; transform: scale(.8); transform-origin: top right; }
+body.touch #healthBox { left: 12px; bottom: 8px; width: 150px; } body.touch #hpText { font-size: 26px; }
+body.touch #ammoBox { right: auto; left: 12px; bottom: auto; top: 6px; text-align: left; pointer-events: none; }
+body.touch #weaponSlots { justify-content: flex-start; flex-wrap: wrap; max-width: 46vw; pointer-events: auto; }
+body.touch .slot { padding: 7px 11px; font-size: 12px; pointer-events: auto; }
+body.touch .ammo-row { justify-content: flex-start; } body.touch #ammoMag { font-size: 34px; } body.touch #ammoReserve { font-size: 17px; }
+body.touch #scoreboard, body.touch #deathScreen { pointer-events: none; }
+body.touch .dn { font-size: 20px; }
+@media (max-width: 640px) {
+  .menu-card { padding: 18px; } .brand { font-size: 26px; }
+  .set-row { grid-template-columns: 110px 1fr 44px; gap: 8px; } .set-row.toggle { grid-template-columns: 1fr auto; }
+  #roomCodeBig { font-size: 34px; } .pause-actions { grid-template-columns: 1fr 1fr; }
+  .tabs button { padding: 7px 9px; font-size: 13px; }
+}
+@media (max-height: 520px) { .overlay { place-items: start center; } .menu-card { margin: 8px 0; } .tab { min-height: 0; } }
