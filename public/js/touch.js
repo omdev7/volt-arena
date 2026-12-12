@@ -44,7 +44,7 @@ export class Touch {
 
     const look = $('lookZone');
     look.addEventListener('pointerdown', (e) => { if (this.lookId !== null) return; this.lookId = e.pointerId; look.setPointerCapture(e.pointerId); this.lx = e.clientX; this.ly = e.clientY; });
-    look.addEventListener('pointermove', (e) => { if (e.pointerId !== this.lookId) return; const k = settings.get('touchSens'); this.p.look((e.clientX - this.lx) * k, (e.clientY - this.ly) * k); this.lx = e.clientX; this.ly = e.clientY; });
+    look.addEventListener('pointermove', (e) => { if (e.pointerId !== this.lookId) return; const k = settings.get('touchLook'); this.p.look((e.clientX - this.lx) * k, (e.clientY - this.ly) * k); this.lx = e.clientX; this.ly = e.clientY; });
     const lookEnd = (e) => { if (e.pointerId === this.lookId) this.lookId = null; };
     look.addEventListener('pointerup', lookEnd); look.addEventListener('pointercancel', lookEnd);
 

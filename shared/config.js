@@ -28,12 +28,12 @@ export const MODES = {
 export const TEAM_COLORS = ['#ff5a4d', '#3d9bff'];
 
 export const MOVE = {
-  walkSpeed: 7.2,
-  sprintSpeed: 10.8,
+  walkSpeed: 6.5,
+  sprintSpeed: 9.6,
   groundAccel: 65,
   groundDecel: 55,
   airAccel: 26,
-  airSpeed: 10.8,          // max speed you can *gain* along your wish direction in the air
+  airSpeed: 9.6,          // max speed you can *gain* along your wish direction in the air
   jumpVelocity: 8.6,
   gravity: 27,
   terminalVelocity: 45,
@@ -47,7 +47,7 @@ export const MOVE = {
   slide: {
     minStart: 6.0,         // need at least this horizontal speed to start a slide
     boost: 1.18,           // multiplier on max(current, sprint) speed
-    maxSpeed: 15,
+    maxSpeed: 13.5,
     friction: 8.5,         // m/s lost per second
     steer: 5,              // slight steering while sliding
     duration: 1.0,

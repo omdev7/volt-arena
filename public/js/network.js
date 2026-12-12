@@ -4,13 +4,16 @@ import { SERVER_URL } from './serverConfig.js';
 export class Net {
   constructor() {
     this.socket = null;
-    this.session = null;        // { code, token } - lets us rejoin after a network drop
     this.rtt = 0;
     this.connected = false;
     this.everConnected = false;
     this.h = {};                // custom callbacks: onStatus, onSessionLost, onRejoined, onShutdown
     this.pending = [];
   }
+
+  // { code, token } - lets us rejoin after a network drop or a page reload (kept per browser tab)
+  get session() { try { return JSON.parse(sessionStorage.getItem('volt-session') || 'null'); } catch { return null; } }
+  set session(v) { try { if (v) sessionStorage.setItem('volt-session', JSON.stringify(v)); else sessionStorage.removeItem('volt-session'); } catch { /* ignore */ } }
 
   connect() {
     if (typeof io === 'undefined') { this.h.onStatus?.('offline', 'Could not load the network library. Is the server running?'); return; }
@@ -24,7 +27,7 @@ export class Net {
       const wasConnected = this.everConnected;
       this.connected = true; this.everConnected = true;
       this.h.onStatus?.('on', 'Connected');
-      if (wasConnected && this.session) {
+      if (this.session) {
         this.emit('room:rejoin', this.session, (r) => {
           if (r && r.ok) this.h.onRejoined?.(r); else { this.session = null; this.h.onSessionLost?.(); }
         });

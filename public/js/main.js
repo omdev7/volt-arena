@@ -155,9 +155,10 @@ net.h = {
     if (G.inRoom && state === 'off') ui.toast('Connection lost - trying to reconnect…', 4000);
   },
   onRejoined(res) {
+    if (!G.inRoom) { enterRoom(res); ui.toast('Back in your room'); return; }   // page was reloaded
     ui.toast('Reconnected'); G.info = res.room; G.me = res.you; remote.clear(); syncRoomUi(); remote.snapshot(res.snap); spawnLocal(res.spawn);
   },
-  onSessionLost() { leaveLocal('The server restarted and your room no longer exists. Create a new room and share the new code.'); },
+  onSessionLost() { if (!G.inRoom) { ui.showMenu(true); return; } leaveLocal('The server restarted and your room no longer exists. Create a new room and share the new code.'); },
   onShutdown(m) { ui.toast(m && m.message ? m.message : 'The server is restarting…', 6000); },
 };
 const on = (ev, fn) => net.on(ev, (d) => { if (G.inRoom) fn(d || {}); });
@@ -214,6 +215,8 @@ on('proj:spawn', (p) => {
 });
 on('proj:explode', (p) => { fx.rocketExplode(p.id, p.p, camera.position); audio.play('explosion', { pos: { x: p.p[0], z: p.p[2] }, vol: 1 }); });
 
+// a swipe in from the screen edge on a phone triggers the browser's "back" gesture and would leave the game
+if (IS_TOUCH) { history.pushState({ g: 1 }, ''); addEventListener('popstate', () => history.pushState({ g: 1 }, '')); }
 net.connect();
 
 // ------------------------------------------------------------------ main loop

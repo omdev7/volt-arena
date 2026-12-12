@@ -131,11 +131,11 @@ body.touch, body.touch canvas#game { touch-action: none; }
 #rotate div { font-size: 22px; } 
 @media (orientation: portrait) { body.touch.inroom #rotate { display: grid; } }
 #touch { position: fixed; inset: 0; z-index: 12; pointer-events: none; font-family: var(--display); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-#joyZone { position: absolute; left: 0; bottom: 0; width: 42%; height: 72%; pointer-events: auto; touch-action: none; }
+#joyZone { position: absolute; left: 30px; bottom: 0; width: calc(42% - 30px); height: 72%; pointer-events: auto; touch-action: none; }
 #joyHint { position: absolute; left: 10vh; bottom: 12vh; width: 22vh; height: 22vh; border-radius: 50%; border: 2px dashed rgba(255,255,255,.35); }
 #joyBase { display: none; position: fixed; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.45); pointer-events: none; }
 #joyKnob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.55); transform: translate(-50%, -50%); }
-#lookZone { position: absolute; right: 0; top: 0; width: 58%; height: 100%; pointer-events: auto; touch-action: none; }
+#lookZone { position: absolute; right: 30px; top: 0; width: calc(58% - 30px); height: 100%; pointer-events: auto; touch-action: none; }
 .tb { position: absolute; pointer-events: auto; touch-action: none; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); background: rgba(14,22,42,.55); color: #fff; font-family: var(--display); font-weight: 700; letter-spacing: .04em; display: grid; place-items: center; padding: 0; user-select: none; -webkit-user-select: none; }
 .tb.on { background: rgba(255,106,43,.75); border-color: #fff; }
 #tbFire { right: 3vh; bottom: 14vh; width: 24vh; height: 24vh; font-size: 3.4vh; background: rgba(255,106,43,.5); }

@@ -3,6 +3,7 @@
 import { settings } from './settings.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const LITE = matchMedia('(pointer: coarse) and (hover: none)').matches;
 const mtof = (n) => 440 * 2 ** ((n - 69) / 12);
 
 class AudioEngine {
@@ -113,7 +114,7 @@ class AudioEngine {
         const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.03, t0 + 2); g.gain.linearRampToValueAtTime(0.0001, t0 + 8.2);
         o.connect(f); f.connect(g); g.connect(this.musicBus); o.start(t0); o.stop(t0 + 8.3);
       }
-      for (let k = 0; k < 16; k++) {
+      for (let k = 0; k < (LITE ? 0 : 16); k++) {
         const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = mtof(ch[k % 3] + (k % 4 === 3 ? 24 : 12));
         const g = c.createGain(), tt = t0 + k * 0.5;
         g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(0.035, tt + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.4);
