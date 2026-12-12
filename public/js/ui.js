@@ -54,7 +54,7 @@ export class UI {
   // ---------------------------------------------------------------- settings UI
   buildSettings() {
     const rows = {
-      gameplay: [['range', 'Mouse sensitivity', 'sens', 0.1, 5, 0.05], ['range', 'Field of view', 'fov', 60, 120, 1], ['range', 'Aim smoothing', 'smoothing', 0, 0.9, 0.05], ['check', 'Invert Y axis', 'invertY'], ['check', 'Head bob', 'headBob'], ['check', 'Speed FOV and slide tilt', 'fovKick']],
+      gameplay: [['range', 'Mouse sensitivity', 'sens', 0.1, 5, 0.05], ['range', 'Field of view', 'fov', 60, 120, 1], ['range', 'Aim smoothing', 'smoothing', 0, 0.9, 0.05], ['range', 'Touch look speed (phones)', 'touchSens', 0.5, 8, 0.25], ['check', 'Invert Y axis', 'invertY'], ['check', 'Head bob', 'headBob'], ['check', 'Speed FOV and slide tilt', 'fovKick']],
       audio: [['range', 'Master volume', 'master', 0, 1, 0.01], ['range', 'Music volume', 'music', 0, 1, 0.01], ['range', 'Effects volume', 'sfx', 0, 1, 0.01]],
       video: [['select', 'Graphics quality', 'quality', [['low', 'Low (coolest)'], ['medium', 'Medium'], ['high', 'High']]], ['select', 'Frame rate limit', 'fpsCap', [['30', '30 FPS (coolest)'], ['60', '60 FPS']]]],
       crosshair: [['color', 'Colour', 'cross.color'], ['range', 'Length', 'cross.size', 2, 24, 1], ['range', 'Gap', 'cross.gap', 0, 16, 1], ['range', 'Thickness', 'cross.thickness', 1, 6, 1], ['range', 'Opacity', 'cross.opacity', 0.2, 1, 0.05], ['check', 'Centre dot', 'cross.dot'], ['check', 'Outline', 'cross.outline']],

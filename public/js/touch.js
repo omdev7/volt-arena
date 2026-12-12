@@ -1,3 +1,4 @@
+import { settings } from './settings.js';
 // Touch controls for phones/tablets: floating joystick (left), look area (right), action buttons.
 // Detected automatically (coarse pointer + no hover). Add ?touch=1 or ?touch=0 to the URL to force on/off.
 const q = new URLSearchParams(location.search).get('touch');
@@ -43,7 +44,7 @@ export class Touch {
 
     const look = $('lookZone');
     look.addEventListener('pointerdown', (e) => { if (this.lookId !== null) return; this.lookId = e.pointerId; look.setPointerCapture(e.pointerId); this.lx = e.clientX; this.ly = e.clientY; });
-    look.addEventListener('pointermove', (e) => { if (e.pointerId !== this.lookId) return; this.p.look((e.clientX - this.lx) * 1.5, (e.clientY - this.ly) * 1.5); this.lx = e.clientX; this.ly = e.clientY; });
+    look.addEventListener('pointermove', (e) => { if (e.pointerId !== this.lookId) return; const k = settings.get('touchSens'); this.p.look((e.clientX - this.lx) * k, (e.clientY - this.ly) * k); this.lx = e.clientX; this.ly = e.clientY; });
     const lookEnd = (e) => { if (e.pointerId === this.lookId) this.lookId = null; };
     look.addEventListener('pointerup', lookEnd); look.addEventListener('pointercancel', lookEnd);
 

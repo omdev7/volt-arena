@@ -1,9 +1,9 @@
 // Player settings, saved in localStorage.
-const KEY = 'volt-arena-settings-v2';
+const KEY = 'volt-arena-settings-v3';
 
 const DEFAULTS = {
   name: '', sens: 1.0, fov: 90, invertY: false, headBob: true, smoothing: 0, fovKick: true,
-  master: 0.8, music: 0.35, sfx: 0.9, quality: 'low', fpsCap: 30,
+  master: 0.8, music: 0.35, sfx: 0.9, quality: 'low', fpsCap: 30, touchSens: 2.5,
   cross: { color: '#ffffff', size: 8, gap: 5, thickness: 2, dot: false, outline: true, opacity: 1 },
 };
 
