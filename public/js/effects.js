@@ -135,8 +135,15 @@ export class Effects {
     g.position.copy(V(o)); const dir = V(d); g.lookAt(g.position.clone().add(dir)); this.scene.add(g);
     this.rockets.set(id, { g, dir, speed, trail: 0 });
   }
+  grenadeSpawn(id, o) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshStandardMaterial({ color: 0x4f8a5a, roughness: 0.5, metalness: 0.2 }));
+    m.position.copy(V(o)); this.scene.add(m);
+    this.rockets.set(id, { g: m, grenade: true, tgt: V(o), dir: new THREE.Vector3(), speed: 0, trail: 0 });
+  }
+  grenadeSet(list) { for (const [id, x, y, z] of list) { const r = this.rockets.get(id); if (r && r.grenade) r.tgt.set(x, y, z); } }
   rocketUpdate(dt) {
     for (const r of this.rockets.values()) {
+      if (r.grenade) { r.g.position.lerp(r.tgt, Math.min(1, dt * 18)); r.g.rotation.x += dt * 7; continue; }
       r.g.position.addScaledVector(r.dir, r.speed * dt);
       r.trail -= dt;
       if (r.trail <= 0) {

@@ -152,6 +152,9 @@ const SFX = {
   hurt(a, d) { a.tone(d, { dur: 0.18, f0: 160, f1: 70, gain: 0.55 }); a.burst(d, { dur: 0.12, f0: 700, f1: 200, type: 'lowpass', gain: 0.4 }); },
   death(a, d) { a.tone(d, { dur: 0.9, f0: 260, f1: 40, type: 'sawtooth', gain: 0.25, rev: 0.4 }); },
   respawn(a, d) { [440, 660].forEach((f, i) => a.tone(d, { t: i * 0.08, dur: 0.2, f0: f, f1: f, type: 'sine', gain: 0.25 })); },
+  throw(a, d) { a.burst(d, { dur: 0.25, f0: 500, f1: 1200, q: 0.8, gain: 0.3, attack: 0.04 }); },
+  swing(a, d) { a.burst(d, { dur: 0.3, f0: 400, f1: 1600, q: 0.7, gain: 0.45, attack: 0.05 }); },
+  launch(a, d) { a.tone(d, { dur: 0.35, f0: 180, f1: 620, type: 'triangle', gain: 0.5 }); a.tone(d, { t: 0.05, dur: 0.3, f0: 260, f1: 900, type: 'sine', gain: 0.25 }); a.burst(d, { dur: 0.2, f0: 800, f1: 300, type: 'lowpass', gain: 0.3 }); },
   click(a, d) { a.tone(d, { dur: 0.04, f0: 900, f1: 700, type: 'triangle', gain: 0.18 }); },
 };
 

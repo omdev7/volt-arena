@@ -20,7 +20,7 @@ export class Combat {
     this.clearTimers();
     this.ammo = spawn.ammo.map(([mag, reserve]) => ({ mag, reserve }));
     this.slot = spawn.w || 0; this.last = 0; this.reloading = false; this.nextFireAt = performance.now() + 200;
-    this.vm.rocketLoaded = this.a.mag > 0; this.vm.cancelReload(); this.vm.setWeapon(this.W.id, true);
+    this.vm.rocketLoaded = this.ammo[3].mag > 0; this.vm.nadeLoaded = this.ammo[4].mag > 0; this.vm.cancelReload(); this.vm.setWeapon(this.W.id, true);
     this.canAct = true; this.syncUi();
   }
   stop() { this.canAct = false; this.clearTimers(); this.vm.cancelReload(); this.reloading = false; }
@@ -35,7 +35,8 @@ export class Combat {
     if (m.i === this.slot) {
       if (m.rl && !this.reloading) this.beginReloadFx();
       if (!m.rl && this.reloading) { this.reloading = false; this.clearTimers(); }
-      if (this.W.id === 'rpg') this.vm.rocketLoaded = a.mag > 0 && !this.reloading ? true : a.mag > 0;
+      if (this.W.id === 'rpg') this.vm.rocketLoaded = a.mag > 0;
+      if (this.W.id === 'grenade') this.vm.nadeLoaded = a.mag > 0;
       this.syncUi();
     }
   }
@@ -46,7 +47,7 @@ export class Combat {
     this.last = this.slot; this.slot = slot;
     const W = this.W;
     this.net.send('p:switch', { slot });
-    this.vm.rocketLoaded = this.a.mag > 0;
+    this.vm.rocketLoaded = this.ammo[3].mag > 0; this.vm.nadeLoaded = this.ammo[4].mag > 0;
     this.vm.setWeapon(W.id, false, W.switchTime);
     this.nextFireAt = performance.now() + W.switchTime * 1000;
     audio.play('switch'); this.syncUi();
@@ -74,6 +75,7 @@ export class Combat {
   reload() {
     if (!this.canAct || this.reloading) return;
     const W = this.W, a = this.a;
+    if (W.type === 'grenade' || W.type === 'melee') return;
     if (a.mag >= W.mag || a.reserve <= 0) return;
     this.net.emit('p:reload');
     this.beginReloadFx();
@@ -83,6 +85,22 @@ export class Combat {
     const now = performance.now();
     if (!this.canAct || now < this.nextFireAt) return false;
     const W = this.W, a = this.a;
+    if (W.type === 'melee') {                                   // swing: launches you into the air (server decides)
+      this.nextFireAt = now + 60000 / W.rpm;
+      this.camera.getWorldDirection(this.dir);
+      this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+      this.vm.fire('melee'); audio.play('swing');
+      return true;
+    }
+    if (W.type === 'grenade') {
+      if (a.mag <= 0) { audio.play('empty'); this.nextFireAt = now + 300; this.ui.toast('No grenades left (3 per match)'); return false; }
+      a.mag--; this.nextFireAt = now + 60000 / W.rpm;
+      this.camera.getWorldDirection(this.dir);
+      this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+      this.vm.fire('grenade'); audio.play('throw'); this.syncUi();
+      this.at(750, () => { this.vm.nadeLoaded = this.a.mag > 0; });
+      return true;
+    }
     if (this.reloading && W.reloadType === 'mag') return false;
     if (a.mag <= 0) { audio.play('empty'); this.nextFireAt = now + 300; this.reload(); return false; }
     if (this.reloading) { this.reloading = false; this.clearTimers(); this.vm.cancelReload(); }

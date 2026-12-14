@@ -63,7 +63,7 @@ export class GameRoom {
       team: -1, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, cf: 0, alive: false, hp: GAME.maxHealth,
       weapon: 0, ammo: {}, reload: null, nextFireAt: 0, kills: 0, deaths: 0, score: 0, ping: 0,
       protectUntil: 0, respawnAt: 0, corrId: 0, lastInputAt: 0, moveBudget: 0, upBudget: 0,
-      history: [], dirty: true, lastDamageAt: 0, regen: {}, rejects: 0,
+      history: [], dirty: true, lastDamageAt: 0, regen: {}, rejects: 0, grenadeUses: WEAPONS.grenade.uses,
     };
     p.team = this.pickTeam();
     this.players.set(id, p);
@@ -115,9 +115,10 @@ export class GameRoom {
   isEmpty() { return this.connectedPlayers().length === 0; }
 
   // ---------------------------------------------------------------- spawning
-  freshAmmo() {
+  freshAmmo(p) {
     const a = {};
     for (const id of WEAPON_ORDER) a[id] = { mag: WEAPONS[id].mag, reserve: WEAPONS[id].reserve };
+    if (p) a.grenade.mag = p.grenadeUses;          // grenades are per MATCH, not refilled on respawn
     return a;
   }
 
@@ -138,7 +139,7 @@ export class GameRoom {
     const t = this.now();
     Object.assign(p, {
       x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, pitch: 0, cf: 0, alive: true, hp: GAME.maxHealth,
-      weapon: 0, reload: null, ammo: this.freshAmmo(), nextFireAt: t, protectUntil: t + GAME.spawnProtection * 1000,
+      weapon: 0, reload: null, ammo: this.freshAmmo(p), nextFireAt: t, protectUntil: t + GAME.spawnProtection * 1000,
       lastInputAt: t, moveBudget: MOVE.maxHorizontalSpeed * 0.3, upBudget: 2.2, history: [], dirty: true, regen: {},
     });
     p.corrId++;
@@ -190,7 +191,7 @@ export class GameRoom {
     const dt = clamp((t - p.lastInputAt) / 1000, 0, 0.5);
     p.lastInputAt = t;
     p.moveBudget = Math.min(p.moveBudget + dt * MOVE.maxHorizontalSpeed, MOVE.maxHorizontalSpeed * 0.3);
-    p.upBudget = Math.min(p.upBudget + dt * 13, 2.2);
+    p.upBudget = Math.min(p.upBudget + dt * 18, 2.2);
     const dx = m.x - p.x, dz = m.z - p.z, dy = m.y - p.y, dh = Math.hypot(dx, dz);
     const f = (m.f | 0) & 31;
     const h = (f & (F.SLIDE | F.LOW)) ? MOVE.slideHeight : MOVE.standHeight;
@@ -283,12 +284,15 @@ export class GameRoom {
     if (p.reload && p.reload.type === 'mag') { this.sendAmmo(p); return; }  // cannot shoot mid-reload
     if (a.mag <= 0) { this.startReload(p); this.sendAmmo(p); return; }
     if (p.reload) p.reload = null;                                           // shell reload is interruptible
-    a.mag--;
+    if (W.type !== 'melee') a.mag--;
+    if (W.type === 'grenade') p.grenadeUses = a.mag;
     p.nextFireAt = Math.max(p.nextFireAt, t - 50) + 60000 / W.rpm;
     p.protectUntil = 0;                                                      // shooting ends spawn protection
     const o = [p.x, this.eye(p), p.z];
     if (W.type === 'hitscan') this.fireHitscan(p, W, o, dx, dy, dz, t);
-    else this.fireRocket(p, W, o, dx, dy, dz, t);
+    else if (W.type === 'projectile') this.fireRocket(p, W, o, dx, dy, dz, t);
+    else if (W.type === 'grenade') this.fireGrenade(p, W, o, dx, dy, dz, t);
+    else this.fireMelee(p, W, o, dx, dy, dz, t);
     if (a.mag === 0 && a.reserve > 0) this.startReload(p);
     this.sendAmmo(p);
     p.dirty = true;
@@ -345,9 +349,62 @@ export class GameRoom {
     this.projectiles.push(proj);
   }
 
+  launchPlayer(p, vx, vy, vz) {
+    p.upBudget = 3.5; p.moveBudget = MOVE.maxHorizontalSpeed * 0.3;      // the launch is legitimate movement
+    this.send(p, 'launch', { vx: r2(vx), vy: r2(vy), vz: r2(vz) });
+  }
+
+  fireGrenade(p, W, o, dx, dy, dz, t) {
+    const pr = { id: this.nextProjId++, kind: 'grenade', owner: p.id, x: o[0] + dx * 0.5, y: o[1] + dy * 0.5 - 0.1, z: o[2] + dz * 0.5,
+      vx: dx * W.speed, vy: dy * W.speed + 3, vz: dz * W.speed, dx: 0, dy: 0, dz: 0, born: t, slot: p.weapon, W, fuse: W.fuse };
+    const wh = raycastWorld(ARENA.boxes, o[0], o[1], o[2], dx, dy, dz, 0.7);   // thrown into a wall: drop at the wall
+    if (wh) { pr.x = o[0] + dx * Math.max(0, wh.t - 0.2); pr.y = o[1] + dy * Math.max(0, wh.t - 0.2); pr.z = o[2] + dz * Math.max(0, wh.t - 0.2); pr.vx = pr.vy = pr.vz = 0; }
+    this.broadcast('proj:spawn', { id: pr.id, o: [r2(o[0]), r2(o[1]), r2(o[2])], d: [r3(dx), r3(dy), r3(dz)], s: W.speed, w: p.weapon, own: p.id, g: 1 });
+    this.projectiles.push(pr);
+  }
+
+  stepGrenade(pr, dt, t) {
+    pr.vy -= 22 * dt;
+    const sp = Math.hypot(pr.vx, pr.vy, pr.vz), dist = sp * dt;
+    if (dist > 1e-6) {
+      const dx = pr.vx / sp, dy = pr.vy / sp, dz = pr.vz / sp;
+      const wh = raycastWorld(ARENA.boxes, pr.x, pr.y, pr.z, dx, dy, dz, dist + 0.1);
+      if (wh && wh.t <= dist + 0.1) {
+        const n = NORMALS[wh.n] || [0, 1, 0], back = Math.max(0, wh.t - 0.06);
+        pr.x += dx * back; pr.y += dy * back; pr.z += dz * back;
+        const vn = pr.vx * n[0] + pr.vy * n[1] + pr.vz * n[2];
+        pr.vx -= 1.45 * vn * n[0]; pr.vy -= 1.45 * vn * n[1]; pr.vz -= 1.45 * vn * n[2];
+        pr.vx *= 0.85; pr.vz *= 0.85;
+        if (n[1] > 0.5 && Math.abs(pr.vy) < 2.5) { pr.vy = 0; pr.vx *= 0.9; pr.vz *= 0.9; }
+      } else { pr.x += dx * dist; pr.y += dy * dist; pr.z += dz * dist; }
+    }
+    if (t - pr.born > pr.fuse * 1000) this.explode(pr, pr.x, pr.y, pr.z, 2);
+  }
+
+  fireMelee(p, W, o, dx, dy, dz, t) {
+    const [ox, oy, oz] = o;
+    const rewindT = t - clamp(p.ping / 2 + GAME.interpDelayMs, 0, GAME.rewindMaxMs);
+    for (const q of this.players.values()) {
+      if (q === p || !q.connected || !q.alive || !this.canDamage(p, q)) continue;
+      const pos = this.positionAt(q, rewindT), h = this.hitHeight(q);
+      const vx = pos.x - ox, vy = pos.y + h * 0.5 - oy, vz = pos.z - oz, dist = Math.hypot(vx, vy, vz);
+      if (dist > W.range + 0.6 || dist < 1e-6) continue;
+      if ((vx * dx + vy * dy + vz * dz) / dist < W.arc) continue;                    // must be in front of you
+      const wh = raycastWorld(ARENA.boxes, ox, oy, oz, vx / dist, vy / dist, vz / dist, dist);
+      if (wh && wh.t < dist - 0.5) continue;                                          // not through walls
+      const dmg = W.damage;
+      const res = this.applyDamage(q, p, dmg, { w: p.weapon, head: false });
+      if (res) this.send(p, 'hit', { t: q.id, d: dmg, c: 0, k: res.killed ? 1 : 0, p: [r2(pos.x), r2(pos.y + h), r2(pos.z)] });
+    }
+    this.broadcast('swing', { id: p.id, w: p.weapon });
+    const hl = Math.hypot(dx, dz) || 1;
+    this.launchPlayer(p, (dx / hl) * W.launch.forward, W.launch.up, (dz / hl) * W.launch.forward);
+  }
+
   stepProjectiles(dt) {
     const t = this.now();
     for (const pr of [...this.projectiles]) {
+      if (pr.kind === 'grenade') { this.stepGrenade(pr, dt, t); continue; }
       const dist = pr.speed * dt;
       let tHit = dist, kind = 0, nrm = -1;
       const wh = raycastWorld(ARENA.boxes, pr.x, pr.y, pr.z, pr.dx, pr.dy, pr.dz, dist);
@@ -362,6 +419,8 @@ export class GameRoom {
       pr.x += pr.dx * dist; pr.y += pr.dy * dist; pr.z += pr.dz * dist;
       if (t - pr.born > pr.W.lifetime * 1000) this.explode(pr, pr.x, pr.y, pr.z, -1);
     }
+    const gs = this.projectiles.filter((q) => q.kind === 'grenade');
+    if (gs.length) this.broadcast('gren', { g: gs.map((q) => [q.id, r2(q.x), r2(q.y), r2(q.z)]) });
   }
 
   explode(pr, x, y, z, nrm) {
@@ -374,7 +433,7 @@ export class GameRoom {
     else { ex -= pr.dx * 0.3; ey -= pr.dy * 0.3; ez -= pr.dz * 0.3; }
     const owner = this.players.get(pr.owner) || null;
     for (const q of this.players.values()) {
-      if (!q.connected || !q.alive) continue;
+      if (!q.connected || !q.alive || q.id === pr.owner) continue;                 // you never damage yourself
       const h = this.hitHeight(q);
       const cx = clamp(x, q.x - R, q.x + R), cy = clamp(y, q.y, q.y + h), cz = clamp(z, q.z - R, q.z + R);
       const d = Math.hypot(cx - x, cy - y, cz - z);   // distance from the impact point to the body
@@ -385,11 +444,21 @@ export class GameRoom {
         if (wh && wh.t < dd - 0.25) continue;
       }
       let dmg = W.damage * (W.splashMin + (1 - W.splashMin) * (1 - d / W.radius));
-      const self = q.id === pr.owner;
-      if (self) dmg *= W.selfDamageMult; else if (!this.canDamage(owner, q)) continue;
+      if (!this.canDamage(owner, q)) continue;
       dmg = Math.max(1, Math.round(dmg));
       const res = this.applyDamage(q, owner, dmg, { w: pr.slot, head: false });
-      if (res && owner && !self) this.send(owner, 'hit', { t: q.id, d: dmg, c: 0, k: res.killed ? 1 : 0, p: [r2(q.x), r2(q.y + h), r2(q.z)] });
+      if (res && owner) this.send(owner, 'hit', { t: q.id, d: dmg, c: 0, k: res.killed ? 1 : 0, p: [r2(q.x), r2(q.y + h), r2(q.z)] });
+    }
+    // trampoline effect: an explosion close to the shooter throws THEM into the air (no damage)
+    if (owner && owner.alive && owner.connected && W.launch) {
+      const h = this.hitHeight(owner);
+      const cx = clamp(x, owner.x - R, owner.x + R), cy = clamp(y, owner.y, owner.y + h), cz = clamp(z, owner.z - R, owner.z + R);
+      const d = Math.hypot(cx - x, cy - y, cz - z), L = W.launch;
+      if (d <= L.radius) {
+        const k = 1 - d / L.radius, mx = owner.x - ex, mz = owner.z - ez, hl = Math.hypot(mx, mz);
+        const push = L.push * k;
+        this.launchPlayer(owner, hl > 0.05 ? (mx / hl) * push : 0, L.up * (0.6 + 0.4 * k), hl > 0.05 ? (mz / hl) * push : 0);
+      }
     }
   }
 
@@ -454,7 +523,7 @@ export class GameRoom {
     this.teamScores = [0, 0];
     this.projectiles = [];
     const list = [...this.players.values()];
-    for (const p of list) { p.kills = 0; p.deaths = 0; p.score = 0; p.team = -1; }
+    for (const p of list) { p.kills = 0; p.deaths = 0; p.score = 0; p.team = -1; p.grenadeUses = WEAPONS.grenade.uses; }
     if (this.mode.teams) {
       let i = 0;
       for (const p of list) p.team = i++ % 2;

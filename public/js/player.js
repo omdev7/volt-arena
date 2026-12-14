@@ -38,7 +38,7 @@ export class LocalPlayer {
       if (e.repeat) { if (e.code === 'Space' || e.code === 'ControlLeft') e.preventDefault(); return; }
       this.keys[e.code] = true;
       if (e.code === 'Space' || e.code === 'ControlLeft' || e.code === 'ControlRight') e.preventDefault();
-      if (e.code.startsWith('Digit')) { const n = parseInt(e.code.slice(5), 10); if (n >= 1 && n <= 4) this.h.onSlot?.(n - 1); }
+      if (e.code.startsWith('Digit')) { const n = parseInt(e.code.slice(5), 10); if (n >= 1 && n <= 6) this.h.onSlot?.(n - 1); }
       if (e.code === 'KeyR') this.h.onReload?.();
       if (e.code === 'KeyQ') this.h.onLast?.();
     });
@@ -75,6 +75,12 @@ export class LocalPlayer {
     this.s = createMoveState(x, y, z); this.prev = { x, y, z };
     this.yaw = yaw; this.pitch = 0; this.ack = ack; this.alive = true;
     this.recoilP = this.recoilY = 0; this.stepOff = 0; this.eyeH = GAME.eyeStand; audio.slideStop();
+  }
+  // thrown into the air by an explosion / mallet swing. Normal air control and shooting still work; sliding needs the ground.
+  launch(vx, vy, vz) {
+    const s = this.s;
+    s.vx += vx; s.vz += vz; s.vy = vy; s.onGround = false; s.coyote = 0; s.sliding = false; s.slideBuf = 0;
+    audio.slideStop();
   }
   correct(x, y, z, ack) { const s = this.s; s.x = x; s.y = y; s.z = z; s.vx = s.vy = s.vz = 0; this.prev = { x, y, z }; this.ack = ack; }
   kill() { this.alive = false; audio.slideStop(); this.s.sliding = false; }

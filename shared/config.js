@@ -59,7 +59,7 @@ export const MOVE = {
   maxHorizontalSpeed: 17.5,
 };
 
-export const WEAPON_ORDER = ['smg', 'shotgun', 'sniper', 'rpg'];
+export const WEAPON_ORDER = ['smg', 'shotgun', 'sniper', 'rpg', 'grenade', 'melee'];
 
 export const WEAPONS = {
   smg: {
@@ -88,13 +88,31 @@ export const WEAPONS = {
   },
   rpg: {
     id: 'rpg', name: 'RPG', type: 'projectile', auto: false,
-    damage: 100, radius: 5.5, splashMin: 0.25, speed: 38, selfDamageMult: 0.5, lifetime: 6,
+    damage: 100, radius: 5.5, splashMin: 0.25, speed: 38, selfDamageMult: 0, lifetime: 6,
+    launch: { up: 14, push: 6, radius: 4.5 },   // an explosion near the shooter launches them upward; no damage to self
     rpm: 45, mag: 1, reserve: 4, reload: 2.6, reloadType: 'mag',
     reserveRegen: { every: 12, max: 4 },
     pellets: 1, spread: 0.004, adsSpread: 0, headMult: 1, maxRange: 300,
     falloff: null,
     switchTime: 0.55, recoil: { pitch: 6, yaw: 1, recovery: 6 }, adsZoom: 1.2,
     color: '#b8ff5a', tracer: '#ffffff',
+  },
+  grenade: {
+    id: 'grenade', name: 'Grenade', type: 'grenade', auto: false,
+    damage: 90, radius: 5, splashMin: 0.2, speed: 17, fuse: 2.2, uses: 3,      // 3 per MATCH (kept across respawns)
+    rpm: 40, mag: 3, reserve: 0, reload: 0, reloadType: 'mag', selfDamageMult: 0,
+    launch: { up: 11, push: 5, radius: 3.5 },
+    pellets: 1, spread: 0, adsSpread: 0, headMult: 1, maxRange: 0, falloff: null,
+    switchTime: 0.4, recoil: { pitch: 0, yaw: 0, recovery: 6 }, adsZoom: 1,
+    color: '#7bd88f', tracer: '#ffffff',
+  },
+  melee: {
+    id: 'melee', name: 'Mallet', type: 'melee', auto: false,
+    damage: 45, rpm: 70, mag: 1, reserve: 0, reload: 0, reloadType: 'mag', range: 2.8, arc: 0.35,
+    launch: { up: 14, forward: 4 },                                             // every swing launches YOU upward
+    pellets: 1, spread: 0, adsSpread: 0, headMult: 1, maxRange: 0, falloff: null,
+    switchTime: 0.3, recoil: { pitch: 0, yaw: 0, recovery: 6 }, adsZoom: 1,
+    color: '#ffd23f', tracer: '#ffffff',
   },
 };
 

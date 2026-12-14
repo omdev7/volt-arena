@@ -10,7 +10,7 @@ A fast first-person arena shooter you play in the browser with friends. Real onl
 | Area | Details |
 |---|---|
 | Movement | walk, sprint (Shift), **slide** (C or Ctrl), jump, air control, stairs, full collision (shared client/server code) |
-| Weapons | **SMG** (full auto), **Shotgun** (10 pellets, falloff, shell reload), **Sniper** (scope, headshots, bolt), **RPG** (visible rocket, splash damage, limited ammo) |
+| Weapons | **SMG**, **Shotgun**, **Sniper**, **RPG** (an explosion near you launches you into the air, no self-damage), **Grenade** (key 5, 3 per match), **Mallet** (key 6, melee; every swing launches you upward). Nothing can ever damage its own user. While airborne you keep normal air control and can shoot; sliding needs the ground |
 | Combat | health, **floating damage numbers**, hit markers (normal / crit-headshot / elimination), kill feed, damage direction indicators, respawn with spawn protection |
 | Multiplayer | create/join by code, copy code, player list, host controls, 1–8 players, reconnect after a network drop |
 | Modes | Free For All, 1v1 Duel, Team Deathmatch, 2v2 (host can switch in the pause menu) |

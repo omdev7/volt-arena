@@ -90,6 +90,25 @@ const BUILDERS = {
     box(root, 0.012, 0.03, 0.012, M.dark, 0, 0.085, -0.6);
     return { muzzle: [0, 0, -0.98], hip: [0.2, -0.2, -0.22], ads: [0, -0.095, -0.18], rh: [0, -0.1, 0.0], lh: [0, -0.1, -0.38] };
   },
+  grenade(root, A, parts) {
+    parts.nade = new THREE.Group(); root.add(parts.nade);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), mat(0x3f6f4a, 0.3, 0.6)); body.position.set(0, 0.02, -0.12); parts.nade.add(body);
+    box(parts.nade, 0.03, 0.03, 0.04, M.steel, 0, 0.082, -0.12);
+    box(parts.nade, 0.02, 0.012, 0.1, M.steel, 0.036, 0.085, -0.12);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 6, 12), M.steel); ring.position.set(0.06, 0.09, -0.12); ring.rotation.y = Math.PI / 2; parts.nade.add(ring);
+    cyl(parts.nade, 0.06, 0.012, A, 0, 0.02, -0.12);
+    return { muzzle: [0, 0.02, -0.2], hip: [0.18, -0.2, -0.3], ads: [0.14, -0.18, -0.3], rh: [0.02, -0.03, -0.02], lh: [-0.14, -0.28, -0.05], noflash: true };
+  },
+  melee(root, A, parts) {
+    const g = new THREE.Group(); g.rotation.x = -0.55; root.add(g);
+    box(g, 0.035, 0.5, 0.035, M.dark, 0, 0.18, 0);
+    for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.007, 6, 14), M.steel); c.rotation.x = Math.PI / 2; c.position.y = 0.05 + i * 0.035; g.add(c); }
+    box(g, 0.15, 0.11, 0.11, M.metal, 0, 0.47, 0);
+    box(g, 0.152, 0.03, 0.112, A, 0, 0.47, 0);
+    box(g, 0.03, 0.09, 0.09, M.steel, 0.09, 0.47, 0); box(g, 0.03, 0.09, 0.09, M.steel, -0.09, 0.47, 0);
+    box(g, 0.045, 0.1, 0.045, M.grip, 0, -0.04, 0);
+    return { muzzle: [0, 0.3, -0.3], hip: [0.2, -0.22, -0.32], ads: [0.2, -0.22, -0.32], rh: [0, -0.02, 0.0], lh: [-0.2, -0.3, 0.0], noflash: true };
+  },
 };
 
 /** returns { root, muzzle:Object3D, parts, view } ; model faces -Z, origin near the grip */

@@ -147,9 +147,10 @@ export class UI {
     const f = $('hpFill'); f.style.width = Math.max(0, hp) / GAME.maxHealth * 100 + '%'; f.classList.toggle('low', hp <= 30);
   }
   setAmmo(W, a, reloading) {
-    $('weaponName').textContent = W.name; $('ammoMag').textContent = a.mag; $('ammoReserve').textContent = a.reserve;
-    $('ammoMag').classList.toggle('empty', a.mag === 0);
-    $('reloadText').textContent = reloading ? 'RELOADING' : a.mag === 0 && a.reserve === 0 ? 'NO AMMO' : a.mag === 0 ? 'PRESS R' : '';
+    const melee = W.type === 'melee', nade = W.type === 'grenade';
+    $('weaponName').textContent = W.name; $('ammoMag').textContent = melee ? '∞' : a.mag; $('ammoReserve').textContent = melee || nade ? '' : a.reserve;
+    $('ammoMag').classList.toggle('empty', !melee && a.mag === 0);
+    $('reloadText').textContent = melee ? 'SWING TO LAUNCH' : nade ? (a.mag === 0 ? 'NO GRENADES' : `${a.mag} LEFT THIS MATCH`) : reloading ? 'RELOADING' : a.mag === 0 && a.reserve === 0 ? 'NO AMMO' : a.mag === 0 ? 'PRESS R' : '';
   }
   setSlots(slot) {
     const host = $('weaponSlots');

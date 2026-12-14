@@ -30,7 +30,7 @@ export class ViewModel {
     }
     this.id = null; this.sw = null; this.reload = null;
     this.adsT = 0; this.sprintT = 0; this.slideT = 0; this.kick = 0; this.phase = 0; this.t = 0;
-    this.flashT = 0; this.boltT = 99; this.pumpT = 99; this.rocketLoaded = true; this.hidden = false;
+    this.flashT = 0; this.boltT = 99; this.pumpT = 99; this.swingT = 99; this.throwT = 99; this.nadeLoaded = true; this.rocketLoaded = true; this.hidden = false;
   }
 
   resize(aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
@@ -49,6 +49,8 @@ export class ViewModel {
 
   fire(id) {
     const m = this.models[id]; if (!m) return;
+    if (id === 'melee') { this.swingT = 0; return; }
+    if (id === 'grenade') { this.throwT = 0; this.nadeLoaded = false; return; }
     this.kick = Math.min(1.6, this.kick + 1);
     this.flashT = 0.055; m.flash.visible = true; m.flash.rotation.z = Math.random() * 6.28; m.flash.scale.setScalar(0.8 + Math.random() * 0.8);
     this.light.intensity = 3;
@@ -94,7 +96,10 @@ export class ViewModel {
     if (m.parts.bolt) m.parts.bolt.position.z = 0.02;
     if (m.parts.mag) m.parts.mag.position.y = m.parts.mag.userData.y ??= m.parts.mag.position.y;
 
-    this.boltT += dt; this.pumpT += dt;
+    this.boltT += dt; this.pumpT += dt; this.swingT += dt; this.throwT += dt;
+    if (this.id === 'melee' && this.swingT < 0.5) { const sn = Math.sin((this.swingT / 0.5) * Math.PI); rx += -1.5 * sn; pz += -0.14 * sn; py += -0.06 * sn; }
+    if (this.id === 'grenade' && this.throwT < 0.5) { const sn = Math.sin((this.throwT / 0.5) * Math.PI); pz += -0.22 * sn; py += 0.08 * sn; rx += 0.5 * sn; }
+    if (m.parts.nade) m.parts.nade.visible = this.nadeLoaded;
     if (m.parts.bolt) m.parts.bolt.position.z += 0.07 * bump(this.boltT, 0.25, 0.85);
     if (m.parts.pump) m.parts.pump.position.z += 0.13 * bump(this.pumpT, 0.2, 0.6);
     if (m.parts.pump) lhz += 0.13 * bump(this.pumpT, 0.2, 0.6);

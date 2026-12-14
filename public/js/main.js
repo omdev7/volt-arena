@@ -210,9 +210,13 @@ on('shot', (s) => {
   if (!mine && s.e[0]) { const d = new THREE.Vector3(s.e[0][0] - from.x, s.e[0][1] - from.y, s.e[0][2] - from.z).normalize(); fx.muzzleFlash(fa, d); }
 });
 on('proj:spawn', (p) => {
+  if (p.g) { fx.grenadeSpawn(p.id, p.o); if (p.own !== G.me.id) audio.play('throw', { pos: { x: p.o[0], z: p.o[2] } }); return; }
   fx.rocketSpawn(p.id, p.o, p.d, p.s);
   if (p.own !== G.me.id) audio.play('rpg', { pos: { x: p.o[0], z: p.o[2] } });
 });
+on('gren', (m) => fx.grenadeSet(m.g));
+on('swing', (m) => { if (m.id !== G.me.id) { const p = remote.positionOf(m.id); if (p) audio.play('swing', { pos: { x: p.x, z: p.z } }); } });
+on('launch', (m) => { player.launch(m.vx, m.vy, m.vz); audio.play('launch'); fx.addShake(0.2); });
 on('proj:explode', (p) => { fx.rocketExplode(p.id, p.p, camera.position); audio.play('explosion', { pos: { x: p.p[0], z: p.p[2] }, vol: 1 }); });
 
 // a swipe in from the screen edge on a phone triggers the browser's "back" gesture and would leave the game

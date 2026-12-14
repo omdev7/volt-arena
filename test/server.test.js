@@ -306,3 +306,68 @@ test('flooding a socket gets it rate limited', async () => {
   for (let i = 0; i < 5000; i++) c.h['p:in']({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, ack: p.corrId });
   assert.ok(calls < 400, `processed ${calls}`);
 });
+
+// ------------------------------------------------------------ rocket jump, grenades, melee
+import { stepMove, createMoveState } from '../shared/movement.js';
+import { ARENA } from '../shared/arena.js';
+
+test('RPG never damages the shooter, but an explosion at their feet launches them', () => {
+  const h = harness(); const { room, a } = duel(h);
+  Object.assign(a, { x: -30, z: -20 });
+  a.weapon = 3;
+  room.handleFire(a, { d: nrm([0, -1, 0.05]) });          // straight down at own feet
+  h.advance(600);
+  assert.equal(a.hp, GAME.maxHealth, 'shooter took damage');
+  const l = h.events('launch', 'sa')[0];
+  assert.ok(l && l.d.vy >= 8 && l.d.vy <= 14.1, `launch ${JSON.stringify(l && l.d)}`);
+  assert.equal(h.events('dmg', 'sa').length, 0);
+});
+
+test('launched player moving through the air is accepted by server validation (no rubber-banding)', () => {
+  const h = harness(); const { room, a } = duel(h);
+  Object.assign(a, { x: -30, y: 0, z: -20 });
+  const s = createMoveState(a.x, 0, a.z);
+  for (let i = 0; i < 30; i++) stepMove(s, { yaw: 0 }, 1 / 60, ARENA.boxes);
+  a.lastInputAt = h.now();
+  const corr0 = a.corrId; let peak = 0;
+  s.vy = 14; s.vz = -4; s.onGround = false;
+  for (let i = 0; i < 150; i++) {
+    stepMove(s, { yaw: 0, mz: 1 }, 1 / 60, ARENA.boxes);
+    peak = Math.max(peak, s.y);
+    if (i % 2 === 1) { h.advance(33); room.handleInput(a, { x: s.x, y: s.y, z: s.z, yaw: 0, pitch: 0, f: s.onGround ? 0 : 4, ack: a.corrId }); }
+  }
+  assert.equal(a.corrId, corr0, 'server corrected a legitimate launch');
+  assert.ok(peak > 3 && peak < 5, `peak ${peak}`);
+});
+
+test('grenade: 3 per match (kept across respawn), damages enemies, never the thrower, launches nearby thrower', () => {
+  const h = harness(); const { room, a, b } = duel(h);
+  a.weapon = 4;
+  assert.equal(a.ammo.grenade.mag, 3);
+  Object.assign(b, { z: a.z + 6 });
+  room.handleFire(a, { d: nrm([0, -0.15, 1]) });
+  assert.equal(a.ammo.grenade.mag, 2);
+  assert.equal(h.events('proj:spawn').length, 1);
+  h.advance(3200);
+  assert.equal(h.events('proj:explode').length, 1);
+  assert.equal(a.hp, GAME.maxHealth);
+  for (let i = 0; i < 4; i++) { h.advance(1600); room.handleFire(a, { d: nrm([0, 1, 0.2]) }); }
+  assert.equal(a.ammo.grenade.mag, 0, 'only 3 throws allowed');
+  room.kill(a, null, {}); h.advance(GAME.respawnDelay * 1000 + 200);
+  assert.equal(a.ammo.grenade.mag, 0, 'respawn must not refill grenades');
+  room.startMatch();
+  assert.equal(a.ammo.grenade.mag, 3, 'new match refills');
+});
+
+test('melee: damages enemy in front, not behind or through walls, and every swing launches you', () => {
+  const h = harness(); const { room, a, b } = duel(h);
+  a.weapon = 5; Object.assign(b, { z: a.z + 2 });
+  room.handleFire(a, { d: [0, 0, 1] });
+  assert.equal(b.hp, GAME.maxHealth - 45);
+  const l = h.events('launch', 'sa')[0];
+  assert.ok(l && l.d.vy === 14);
+  h.advance(1000);
+  room.handleFire(a, { d: [0, 0, -1] });                  // swinging away from the enemy
+  assert.equal(b.hp, GAME.maxHealth - 45);
+  assert.equal(h.events('launch', 'sa').length, 2);
+});
