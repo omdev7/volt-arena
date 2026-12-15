@@ -118,3 +118,6 @@ render.yaml    optional Render blueprint
 - *No sound:* browsers need a click first; click once. Check the volume sliders in Settings → Audio.
 - *"Room does not exist":* the code is wrong or the server restarted; create a new room.
 - *Low FPS:* Settings → Video → Medium/Low.
+
+## Practice Arena
+The main menu includes **Enter Practice Arena**, a local solo mode that does not create an online room. It includes moving training bots, moving aim targets, tall climbable blocks, and bounce pads. Use the normal movement and weapon controls; press `Esc` to pause and choose **Exit practice** to return to the main menu. Practice scores and accuracy are shown at the top of the screen. The bots are target dummies and do not attack the player.
