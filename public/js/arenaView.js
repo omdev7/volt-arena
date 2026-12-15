@@ -83,5 +83,5 @@ export function buildArenaView(scene) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     scene.fog.far = q === 'low' ? 140 : 200;
   }
-  return { applyQuality, sun };
+  return { applyQuality, sun, setVisible(on) { arena.visible = on; sky.visible = on; } };
 }

@@ -12,6 +12,7 @@ import { LocalPlayer } from './player.js';
 import { Combat } from './combat.js';
 import { UI, errText } from './ui.js';
 import { Touch, IS_TOUCH } from './touch.js';
+import { PracticeArena } from './practice.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.get('quality') === 'high', powerPreference: 'default' });
@@ -40,7 +41,7 @@ function goFullscreen() {
 }
 
 const perf = { t: 0, n: 0 };
-const G = { inRoom: false, code: '', me: null, info: null, killer: null, leaving: false };
+const G = { inRoom: false, practice: false, practiceArena: null, code: '', me: null, info: null, killer: null, leaving: false };
 
 // ------------------------------------------------------------------ renderer / quality
 let degrade = 1;   // extra resolution reduction applied automatically if the device struggles
@@ -78,6 +79,7 @@ function spawnLocal(sp) {
 }
 
 function enterRoom(res) {
+  if (G.practice) exitPractice();
   document.body.classList.add('inroom');
   G.inRoom = true; G.code = res.code; G.me = res.you; G.info = res.room; G.leaving = false;
   net.session = { code: res.code, token: res.you.token };
@@ -88,6 +90,28 @@ function enterRoom(res) {
   spawnLocal(res.spawn);
   history.replaceState(null, '', location.pathname);
   player.lock();
+}
+
+function exitPractice() {
+  if (!G.practice) return;
+  G.practice = false; combat.practice = null; combat.stop(); player.alive = false; player.unlock();
+  G.practiceArena?.dispose(); G.practiceArena = null; arena.setVisible(true);
+  document.body.classList.remove('inroom'); ui.practiceMode = false;
+  document.getElementById('practiceStats').hidden = true;
+  ui.showHud(false); ui.showPause(false); ui.showMenu(true); ui.menuBusy(false); ui.menuError('');
+}
+
+function enterPractice() {
+  if (G.inRoom) return;
+  G.practice = true; ui.practiceMode = true; ui.showMenu(false); ui.showHud(true); ui.showPause(false);
+  document.getElementById('practiceStats').hidden = false;
+  arena.setVisible(false);
+  G.practiceArena = new PracticeArena({ scene, camera, player, ui });
+  combat.practice = G.practiceArena;
+  const ammo = WEAPON_ORDER.map((id) => [WEAPONS[id].mag, WEAPONS[id].reserve]);
+  player.respawn(0, 0, 40, 0, 0); combat.reset({ ammo, w: 0 });
+  ui.setHealth(100); ui.death(false); ui.banner('PRACTICE ARENA', '#38d6ff');
+  ui.toast('Bots and targets are ready. Press ESC to pause.', 3500); player.lock();
 }
 
 function leaveLocal(msg) {
@@ -119,8 +143,9 @@ ui.init({
     if (!net.connected) ui.menuError('Connecting to the server… this can take up to a minute on free hosting.');
     net.emit('room:join', { name, code }, (res) => { ui.menuBusy(false); if (!res || !res.ok) return ui.menuError(errText(res && res.error)); enterRoom(res); });
   },
-  onResume() { if (!G.inRoom) { ui.showPause(false); return; } ui.showPause(false); player.lock(); },
-  onLeave() { net.emit('room:leave'); leaveLocal(); },
+  onResume() { if (!G.inRoom && !G.practice) { ui.showPause(false); return; } ui.showPause(false); player.lock(); },
+  onLeave() { if (G.practice) { exitPractice(); return; } net.emit('room:leave'); leaveLocal(); },
+  onPractice: enterPractice,
   onCopy: copyCode,
   onSlot: (i) => combat.switchTo(i),
   onApplyMode(mode) { net.emit('room:setMode', { mode }, (r) => ui.toast(r && r.ok ? 'Mode changed - new match started' : errText(r && r.error))); },
@@ -132,11 +157,12 @@ if (urlCode) document.getElementById('codeInput').value = urlCode.toUpperCase().
 // ------------------------------------------------------------------ player input hooks
 player.h = {
   onLock(locked) {
-    touch?.show(locked && G.inRoom);
+    touch?.show(locked && (G.inRoom || G.practice));
     if (locked) { ui.showPause(false); ui.clickPrompt(false); audio.unlock(); }
     else if (G.inRoom && !G.leaving) ui.showPause(true, 'room');
+    else if (G.practice) ui.showPause(true, 'gameplay');
   },
-  onLockError() { if (G.inRoom && !ui.pauseOpen) ui.clickPrompt(true); },
+  onLockError() { if ((G.inRoom || G.practice) && !ui.pauseOpen) ui.clickPrompt(true); },
   onSlot: (s) => combat.switchTo(s),
   onReload: () => combat.reload(),
   onLast: () => combat.switchTo(combat.last),
@@ -144,7 +170,7 @@ player.h = {
   onFireDown: () => { combat.pendingFire = true; },
   onScoreboard(on) { if (on && G.info) ui.renderScoreboard(G.info, G.me.id); ui.scoreboard(on); },
 };
-document.addEventListener('click', () => { audio.unlock(); if (G.inRoom && !player.locked && !ui.pauseOpen) player.lock(); });
+document.addEventListener('click', () => { audio.unlock(); if ((G.inRoom || G.practice) && !player.locked && !ui.pauseOpen) player.lock(); });
 document.addEventListener('keydown', () => audio.unlock());
 document.addEventListener('pointerdown', () => audio.unlock());
 
@@ -259,14 +285,18 @@ function frame(now) {
   if (now - last < 1000 / settings.get('fpsCap') - 2) return;          // frame-rate limit (default 30) keeps laptops cool
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   autoDegrade(dt);
-  if (G.inRoom) {
-    player.update(dt);
+  if (G.inRoom || G.practice) {
+    player.update(dt, G.practice ? G.practiceArena.boxes : undefined);
     combat.update(dt);
+    if (G.practice) {
+      G.practiceArena.update(dt);
+      document.getElementById('practiceScore').textContent = String(G.practiceArena.score);
+      document.getElementById('practiceAccuracy').textContent = `${G.practiceArena.shots ? Math.round(G.practiceArena.hits / G.practiceArena.shots * 100) : 0}%`;
+    }
     if (!player.alive) { lookAtKiller(dt); vm.hidden = true; } else if (!player.locked) vm.hidden = false;
     player.applyCamera(dt, vm.adsAmount, combat.W.adsZoom, fx.shakeAmt, !player.alive);
     vm.update(dt, { ads: player.adsHeld && player.alive && player.locked, sprinting: player.s.sprinting && player.alive, sliding: player.s.sliding, onGround: player.s.onGround, speed: player.speed });
-    netAcc += dt;
-    if (netAcc >= 1 / 30) { netAcc = 0; sendInput(); }
+    if (G.inRoom) { netAcc += dt; if (netAcc >= 1 / 30) { netAcc = 0; sendInput(); } }
   } else {
     const t = now / 1000 * 0.12;
     camera.position.set(Math.cos(t) * 46, 20, Math.sin(t) * 46); camera.lookAt(0, 3, 0);
@@ -277,6 +307,6 @@ function frame(now) {
   ui.frame(dt, camera, 0, net.rtt);
   renderer.clear();
   renderer.render(scene, camera);
-  if (G.inRoom && !vm.hidden) vm.render(renderer);
+  if ((G.inRoom || G.practice) && !vm.hidden) vm.render(renderer);
 }
 requestAnimationFrame(frame);

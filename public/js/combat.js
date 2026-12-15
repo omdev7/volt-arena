@@ -9,7 +9,7 @@ export class Combat {
     this.net = net; this.vm = vm; this.player = player; this.camera = camera; this.ui = ui;
     this.slot = 0; this.last = 0; this.ammo = WEAPON_ORDER.map((id) => ({ mag: WEAPONS[id].mag, reserve: WEAPONS[id].reserve }));
     this.reloading = false; this.nextFireAt = 0; this.timers = []; this.dir = new THREE.Vector3(); this.pendingFire = false;
-    this.canAct = false;
+    this.canAct = false; this.practice = null;
   }
 
   get W() { return weaponBySlot(this.slot); }
@@ -77,8 +77,9 @@ export class Combat {
     const W = this.W, a = this.a;
     if (W.type === 'grenade' || W.type === 'melee') return;
     if (a.mag >= W.mag || a.reserve <= 0) return;
-    this.net.emit('p:reload');
+    if (!this.practice) this.net.emit('p:reload');
     this.beginReloadFx();
+    if (this.practice) this.at(W.reload * 1000, () => { const need = W.mag - this.a.mag, take = Math.min(need, this.a.reserve); this.a.mag += take; this.a.reserve -= take; this.reloading = false; this.syncUi(); });
   }
 
   fire() {
@@ -88,7 +89,8 @@ export class Combat {
     if (W.type === 'melee') {                                   // swing: launches you into the air (server decides)
       this.nextFireAt = now + 60000 / W.rpm;
       this.camera.getWorldDirection(this.dir);
-      this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+      if (!this.practice) this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+      else this.practice.fire(W);
       this.vm.fire('melee'); audio.play('swing');
       return true;
     }
@@ -96,7 +98,8 @@ export class Combat {
       if (a.mag <= 0) { audio.play('empty'); this.nextFireAt = now + 300; this.ui.toast('No grenades left (3 per match)'); return false; }
       a.mag--; this.nextFireAt = now + 60000 / W.rpm;
       this.camera.getWorldDirection(this.dir);
-      this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+      if (!this.practice) this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+      else this.practice.fire(W);
       this.vm.fire('grenade'); audio.play('throw'); this.syncUi();
       this.at(750, () => { this.vm.nadeLoaded = this.a.mag > 0; });
       return true;
@@ -107,7 +110,8 @@ export class Combat {
     a.mag--;
     this.nextFireAt = now + 60000 / W.rpm;
     this.camera.getWorldDirection(this.dir);
-    this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+    if (!this.practice) this.net.send('p:fire', { d: [this.dir.x, this.dir.y, this.dir.z] });
+    else this.practice.fire(W);
     this.vm.fire(W.id);
     audio.play(W.id);
     const ads = this.adsT > 0.5 ? 0.65 : 1;

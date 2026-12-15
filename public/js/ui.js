@@ -33,6 +33,7 @@ export class UI {
     $('codeInput').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
     $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
     $('createBtn').onclick = () => { audio.unlock(); audio.play('click'); h.onCreate($('nameInput').value, $('modeSelect').value); };
+    $('practiceBtn').onclick = () => { audio.unlock(); audio.play('click'); h.onPractice?.(); };
     $('joinBtn').onclick = () => { audio.unlock(); audio.play('click'); h.onJoin($('nameInput').value, $('codeInput').value); };
     $('menuSettingsBtn').onclick = () => { this.menuOpenedSettings = true; this.showPause(true, 'gameplay'); };
     $('resumeBtn').onclick = () => { audio.play('click'); h.onResume(); };
@@ -113,8 +114,9 @@ export class UI {
     $('pause').hidden = !on;
     if (on) {
       this.tab(tab || (this.inRoom ? 'room' : 'gameplay'));
-      $('resumeBtn').textContent = this.inRoom ? 'Resume' : 'Back';
-      $('leaveBtn').style.display = this.inRoom ? '' : 'none';
+      $('resumeBtn').textContent = (this.inRoom || this.practiceMode) ? 'Resume' : 'Back';
+      $('leaveBtn').style.display = (this.inRoom || this.practiceMode) ? '' : 'none';
+      $('leaveBtn').textContent = this.practiceMode ? 'Exit practice' : 'Leave room';
       for (const b of document.querySelectorAll('#pauseTabs button')) if (b.dataset.tab === 'room') b.style.display = this.inRoom ? '' : 'none';
     }
   }

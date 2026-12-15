@@ -92,7 +92,7 @@ export class LocalPlayer {
     return (s.sliding ? F.SLIDE : 0) | (s.low ? F.LOW : 0) | (s.onGround ? 0 : F.AIR) | (s.sprinting ? F.SPRINT : 0) | (this.adsHeld ? F.ADS : 0);
   }
 
-  update(dt) {
+  update(dt, collisionBoxes = ARENA.boxes) {
     if (!this.alive) return;
     this.acc = Math.min(this.acc + dt, 0.1);
     const k = this.locked ? this.keys : {};
@@ -105,7 +105,7 @@ export class LocalPlayer {
     while (this.acc >= STEP) {
       const s = this.s, py = s.y, wasGround = s.onGround;
       this.prev.x = s.x; this.prev.y = s.y; this.prev.z = s.z;
-      stepMove(s, inp, STEP, ARENA.boxes);
+      stepMove(s, inp, STEP, collisionBoxes);
       this.acc -= STEP;
       const ev = s.ev;
       if (wasGround && s.onGround && Math.abs(s.y - py) > 0.04) { this.stepOff -= s.y - py; this.prev.y = s.y; }
