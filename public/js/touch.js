@@ -54,7 +54,49 @@ export class Touch {
       const end = () => { b.classList.remove('on'); up && up(); };
       b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     };
-    hold('tbFire', () => { this.p.fireHeld = true; this.p.h.onFireDown?.(); }, () => { this.p.fireHeld = false; });
+    // Free-Fire-style fire/aim control: the crosshair stays at screen centre.
+    // Dragging the held fire control rotates the camera; shots continue toward
+    // the camera's centre ray. The button itself only has a small visual travel.
+    const fire = $('tbFire');
+    let fireId = null, fireX = 0, fireY = 0, fireOffsetX = 0, fireOffsetY = 0;
+    const FIRE_TRAVEL = 46;
+    fire.addEventListener('pointerdown', (e) => {
+      if (fireId !== null) return;
+      e.preventDefault();
+      fireId = e.pointerId;
+      fire.setPointerCapture(e.pointerId);
+      fire.classList.add('on');
+      fireX = e.clientX; fireY = e.clientY;
+      fireOffsetX = fireOffsetY = 0;
+      this.p.fireHeld = true;
+      this.p.h.onFireDown?.();
+    });
+    fire.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== fireId) return;
+      e.preventDefault();
+      const dx = e.clientX - fireX;
+      const dy = e.clientY - fireY;
+      const k = settings.get('touchLook');
+      // Rotate the view, not the crosshair. This keeps aiming centred like an FPS.
+      this.p.look(dx * k, dy * k);
+      fireOffsetX += dx; fireOffsetY += dy;
+      const distance = Math.hypot(fireOffsetX, fireOffsetY);
+      if (distance > FIRE_TRAVEL) {
+        const scale = FIRE_TRAVEL / distance;
+        fireOffsetX *= scale; fireOffsetY *= scale;
+      }
+      fire.style.transform = `translate(${fireOffsetX}px, ${fireOffsetY}px)`;
+      fireX = e.clientX; fireY = e.clientY;
+    });
+    const fireEnd = (e) => {
+      if (e.pointerId !== fireId) return;
+      fireId = null;
+      fire.classList.remove('on');
+      fire.style.transform = '';
+      this.p.fireHeld = false;
+    };
+    fire.addEventListener('pointerup', fireEnd);
+    fire.addEventListener('pointercancel', fireEnd);
     hold('tbJump', () => { this.p.tJump = true; }, () => { this.p.tJump = false; });
     hold('tbSlide', () => { this.p.tSlide = true; }, () => { this.p.tSlide = false; });
     hold('tbReload', () => this.p.h.onReload?.());
