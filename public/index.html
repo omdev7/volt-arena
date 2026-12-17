@@ -11,6 +11,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.css">
+<script>
+// shows start-up problems on screen (next to the connection dot) so they are easy to report
+(function(){var show=function(m){var t=document.getElementById('connText');if(t)t.textContent='Start-up error: '+m;};
+addEventListener('error',function(e){var t=e.target;if(t&&t.src)show('could not load '+t.src.split('/').slice(-2).join('/'));else show((e.message||'unknown')+' ('+String(e.filename||'').split('/').pop()+':'+(e.lineno||'?')+')');},true);
+addEventListener('unhandledrejection',function(e){show(String(e.reason&&e.reason.message||e.reason));});})();
+</script>
 <script type="importmap">
 { "imports": {
   "three": "/vendor/three/build/three.module.js",
