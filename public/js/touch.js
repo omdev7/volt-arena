@@ -54,49 +54,65 @@ export class Touch {
       const end = () => { b.classList.remove('on'); up && up(); };
       b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
     };
-    // Free-Fire-style fire/aim control: the crosshair stays at screen centre.
-    // Dragging the held fire control rotates the camera; shots continue toward
-    // the camera's centre ray. The button itself only has a small visual travel.
+    // FIRE is also the mobile look joystick: hold to keep firing, drag to
+    // rotate the camera. The crosshair remains fixed at the screen centre;
+    // Combat.fire() aims using camera.getWorldDirection() on every shot.
     const fire = $('tbFire');
-    let fireId = null, fireX = 0, fireY = 0, fireOffsetX = 0, fireOffsetY = 0;
-    const FIRE_TRAVEL = 46;
-    fire.addEventListener('pointerdown', (e) => {
-      if (fireId !== null) return;
-      e.preventDefault();
-      fireId = e.pointerId;
-      fire.setPointerCapture(e.pointerId);
-      fire.classList.add('on');
-      fireX = e.clientX; fireY = e.clientY;
-      fireOffsetX = fireOffsetY = 0;
-      this.p.fireHeld = true;
-      this.p.h.onFireDown?.();
-    });
-    fire.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== fireId) return;
-      e.preventDefault();
-      const dx = e.clientX - fireX;
-      const dy = e.clientY - fireY;
-      const k = settings.get('touchLook');
-      // Rotate the view, not the crosshair. This keeps aiming centred like an FPS.
-      this.p.look(dx * k, dy * k);
-      fireOffsetX += dx; fireOffsetY += dy;
-      const distance = Math.hypot(fireOffsetX, fireOffsetY);
-      if (distance > FIRE_TRAVEL) {
-        const scale = FIRE_TRAVEL / distance;
-        fireOffsetX *= scale; fireOffsetY *= scale;
-      }
-      fire.style.transform = `translate(${fireOffsetX}px, ${fireOffsetY}px)`;
-      fireX = e.clientX; fireY = e.clientY;
-    });
-    const fireEnd = (e) => {
-      if (e.pointerId !== fireId) return;
-      fireId = null;
+    let firePointerId = null;
+    let fireLastX = 0, fireLastY = 0;
+    let fireStickX = 0, fireStickY = 0;
+    const FIRE_STICK_RADIUS = 42;
+
+    const finishFireDrag = (e) => {
+      if (firePointerId === null || (e && e.pointerId !== firePointerId)) return;
+      firePointerId = null;
+      this.p.fireHeld = false;
       fire.classList.remove('on');
       fire.style.transform = '';
-      this.p.fireHeld = false;
+      fireStickX = fireStickY = 0;
     };
-    fire.addEventListener('pointerup', fireEnd);
-    fire.addEventListener('pointercancel', fireEnd);
+
+    fire.addEventListener('pointerdown', (e) => {
+      if (firePointerId !== null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      firePointerId = e.pointerId;
+      fireLastX = e.clientX;
+      fireLastY = e.clientY;
+      fireStickX = fireStickY = 0;
+      try { fire.setPointerCapture(e.pointerId); } catch {}
+      fire.classList.add('on');
+      this.p.fireHeld = true;
+      this.p.h.onFireDown?.();
+    }, { passive: false });
+
+    fire.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== firePointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dx = e.clientX - fireLastX;
+      const dy = e.clientY - fireLastY;
+      const sensitivity = Number(settings.get('touchLook')) || 1;
+      if (dx || dy) this.p.look(dx * sensitivity, dy * sensitivity);
+      fireLastX = e.clientX;
+      fireLastY = e.clientY;
+
+      // Visual joystick travel is bounded, but camera movement is NOT bounded:
+      // continued dragging keeps rotating the view while firing.
+      fireStickX += dx;
+      fireStickY += dy;
+      const distance = Math.hypot(fireStickX, fireStickY);
+      if (distance > FIRE_STICK_RADIUS) {
+        const scale = FIRE_STICK_RADIUS / distance;
+        fireStickX *= scale;
+        fireStickY *= scale;
+      }
+      fire.style.transform = `translate(${fireStickX}px, ${fireStickY}px)`;
+    }, { passive: false });
+
+    fire.addEventListener('pointerup', finishFireDrag);
+    fire.addEventListener('pointercancel', finishFireDrag);
+    fire.addEventListener('lostpointercapture', finishFireDrag);
     hold('tbJump', () => { this.p.tJump = true; }, () => { this.p.tJump = false; });
     hold('tbSlide', () => { this.p.tSlide = true; }, () => { this.p.tSlide = false; });
     hold('tbReload', () => this.p.h.onReload?.());
