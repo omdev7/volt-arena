@@ -13,6 +13,7 @@ export const GAME = {
   rewindMaxMs: 250,        // max lag compensation on the server
   regen: { enabled: false, delay: 5, perSecond: 8 },
   fallKillY: -15,
+  pad: { up: 26, cooldown: 0.7 },   // trampoline pads (practice arena): launch speed in m/s (about 12 m high)
   friendlyFire: false,
   eyeStand: 1.62,
   eyeLow: 0.8,
@@ -24,6 +25,14 @@ export const MODES = {
   duel: { label: '1v1 Duel',        teams: 0, maxPlayers: 2, scoreLimit: 10 },
   tdm:  { label: 'Team Deathmatch', teams: 2, maxPlayers: 8, scoreLimit: 40 },
   duo:  { label: '2v2 Teams',       teams: 2, maxPlayers: 4, scoreLimit: 20 },
+  practice: { label: 'Practice Arena (bots)', teams: 0, maxPlayers: 4, scoreLimit: 0, map: 'practice', bots: true, endless: true },
+};
+// practice-arena bots: count of fighting bots, damage multiplier, aim error (radians), reaction time (s),
+// turn speed (rad/s), preferred distance, pause between bursts (s), view range, sprint when idle
+export const BOT_SKILLS = {
+  easy:   { count: 3, dmg: 0.45, err: 0.12, react: 0.9, turn: 2.2, keep: 16, pause: 1.6, range: 55, sprint: false },
+  normal: { count: 5, dmg: 0.7, err: 0.06, react: 0.6, turn: 3.6, keep: 14, pause: 1.1, range: 65, sprint: true },
+  hard:   { count: 7, dmg: 1.0, err: 0.03, react: 0.35, turn: 6, keep: 12, pause: 0.7, range: 75, sprint: true },
 };
 export const TEAM_COLORS = ['#ff5a4d', '#3d9bff'];
 

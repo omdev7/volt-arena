@@ -17,6 +17,7 @@ export class LocalPlayer {
     this.yaw = 0; this.pitch = 0; this.viewYaw = 0; this.viewPitch = 0;
     this.alive = false; this.locked = false; this.keys = {}; this.fireHeld = false; this.adsHeld = false;
     this.ack = 0; this.acc = 0; this.h = {};
+    this.boxes = ARENA.boxes;
     this.touch = false; this.tmove = { x: 0, y: 0 }; this.tSprint = false; this.tJump = false; this.tSlide = false;
     this.recoilP = 0; this.recoilY = 0; this.recRate = 8; this.zoomDiv = 1;
     this.eyeH = GAME.eyeStand; this.stepOff = 0; this.landDip = 0; this.bob = 0; this.roll = 0; this.stepDist = 0; this.fovKick = 0; this.flinch = 0;
@@ -92,7 +93,7 @@ export class LocalPlayer {
     return (s.sliding ? F.SLIDE : 0) | (s.low ? F.LOW : 0) | (s.onGround ? 0 : F.AIR) | (s.sprinting ? F.SPRINT : 0) | (this.adsHeld ? F.ADS : 0);
   }
 
-  update(dt, collisionBoxes = ARENA.boxes) {
+  update(dt) {
     if (!this.alive) return;
     this.acc = Math.min(this.acc + dt, 0.1);
     const k = this.locked ? this.keys : {};
@@ -105,7 +106,7 @@ export class LocalPlayer {
     while (this.acc >= STEP) {
       const s = this.s, py = s.y, wasGround = s.onGround;
       this.prev.x = s.x; this.prev.y = s.y; this.prev.z = s.z;
-      stepMove(s, inp, STEP, collisionBoxes);
+      stepMove(s, inp, STEP, this.boxes);
       this.acc -= STEP;
       const ev = s.ev;
       if (wasGround && s.onGround && Math.abs(s.y - py) > 0.04) { this.stepOff -= s.y - py; this.prev.y = s.y; }

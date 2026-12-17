@@ -1,7 +1,7 @@
 // Builds the 3D arena from the SAME box list the server and movement code use.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARENA } from '/shared/arena.js';
+import { MAPS } from '/shared/maps.js';
 
 function tex(size, draw) {
   const c = document.createElement('canvas'); c.width = c.height = size;
@@ -25,6 +25,8 @@ const STYLES = {
   bridge:    { tile: 2, rough: 0.4, metal: 0.5, draw: (g, s) => { g.fillStyle = '#4a5873'; g.fillRect(0, 0, s, s); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 3; for (let i = -s; i < s * 2; i += 24) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + s, s); g.stroke(); } } },
   cover:     { tile: 2, rough: 0.75, draw: (g, s) => { g.fillStyle = '#8fa1bd'; g.fillRect(0, 0, s, s); lines(g, s, 2, 'rgba(20,30,55,.3)', 3); g.fillStyle = '#ffd23f'; for (let i = 0; i < 6; i++) { g.save(); g.translate(i * s / 3, 0); g.rotate(.7); g.fillRect(0, -s, s / 12, s * 3); g.restore(); } } },
   bunker:    { tile: 3, rough: 0.8, draw: (g, s) => { g.fillStyle = '#e8d8b4'; g.fillRect(0, 0, s, s); noise(g, s, 400, .1); lines(g, s, 3, 'rgba(90,70,40,.25)', 2); } },
+  building:  { tile: 4, rough: 0.5, metal: 0.2, draw: (g, s) => { g.fillStyle = '#5b6f93'; g.fillRect(0, 0, s, s); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x * 7 + y * 3) % 5 === 0 ? '#ffe9a8' : '#a9c8f0'; g.fillRect(x * 32 + 6, y * 32 + 8, 20, 16); } } },
+  pad:       { tile: 2, rough: 0.3, emissive: 0xff3fb4, draw: (g, s) => { g.fillStyle = '#ff7ad0'; g.fillRect(0, 0, s, s); g.strokeStyle = '#fff'; g.lineWidth = 14; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(40, 90 + i * 60); g.lineTo(128, 40 + i * 60); g.lineTo(216, 90 + i * 60); g.stroke(); } } },
   rail:      { tile: 2, rough: 0.3, emissive: 0x38d6ff, draw: (g, s) => { g.fillStyle = '#7fe6ff'; g.fillRect(0, 0, s, s); } },
 };
 
@@ -61,20 +63,25 @@ export function buildArenaView(scene) {
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
   scene.add(sun);
 
-  const groups = {};
-  for (const b of ARENA.boxes) {
-    const st = STYLES[b.type] || STYLES.cover;
-    (groups[b.type] ||= []).push(boxGeo(b, st.tile));
+  let arena = null, current = null;
+  function setMap(id) {
+    if (id === current) return;
+    if (arena) { scene.remove(arena); arena.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); }
+    current = id;
+    const map = MAPS[id], groups = {};
+    for (const b of map.boxes) { const st = STYLES[b.type] || STYLES.cover; (groups[b.type] ||= []).push(boxGeo(b, st.tile)); }
+    arena = new THREE.Group();
+    for (const [type, geos] of Object.entries(groups)) {
+      const st = STYLES[type] || STYLES.cover;
+      const m = new THREE.MeshStandardMaterial({ map: tex(256, st.draw), roughness: st.rough, metalness: st.metal || 0, emissive: st.emissive || 0x000000, emissiveIntensity: st.emissive ? 0.9 : 0 });
+      const mesh = new THREE.Mesh(mergeGeometries(geos, false), m);
+      mesh.castShadow = type !== 'floor'; mesh.receiveShadow = true;
+      arena.add(mesh);
+    }
+    scene.add(arena);
+    const sc = sun.shadow.camera, r = map.half + 18; sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.updateProjectionMatrix();
   }
-  const arena = new THREE.Group();
-  for (const [type, geos] of Object.entries(groups)) {
-    const st = STYLES[type] || STYLES.cover;
-    const m = new THREE.MeshStandardMaterial({ map: tex(256, st.draw), roughness: st.rough, metalness: st.metal || 0, emissive: st.emissive || 0x000000, emissiveIntensity: st.emissive ? 0.9 : 0 });
-    const mesh = new THREE.Mesh(mergeGeometries(geos, false), m);
-    mesh.castShadow = type !== 'floor'; mesh.receiveShadow = true;
-    arena.add(mesh);
-  }
-  scene.add(arena);
+  setMap('arena');
 
   function applyQuality(q) {
     const on = q !== 'low';
@@ -83,5 +90,5 @@ export function buildArenaView(scene) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     scene.fog.far = q === 'low' ? 140 : 200;
   }
-  return { applyQuality, sun, setVisible(on) { arena.visible = on; sky.visible = on; } };
+  return { applyQuality, sun, setMap };
 }

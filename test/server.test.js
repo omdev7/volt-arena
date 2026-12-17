@@ -371,3 +371,80 @@ test('melee: damages enemy in front, not behind or through walls, and every swin
   assert.equal(b.hp, GAME.maxHealth - 45);
   assert.equal(h.events('launch', 'sa').length, 2);
 });
+
+// ------------------------------------------------------------ practice arena
+import { MAPS } from '../shared/maps.js';
+import { collides } from '../shared/movement.js';
+import { MOVE } from '../shared/config.js';
+
+test('practice map: spawns, bot spawns and dummy homes are free; pads exist; map is bounded', () => {
+  const P = MAPS.practice;
+  for (const s of [...P.spawns, ...P.botSpawns, ...P.dummyHomes.map((d) => ({ x: d.x, y: 0, z: d.z }))]) {
+    assert.equal(collides(P.boxes, s.x, 0.01, s.z, MOVE.standHeight), false, `blocked at ${s.x},${s.z}`);
+    assert.ok(Math.abs(s.x) < P.half && Math.abs(s.z) < P.half);
+  }
+  for (const d of P.dummyHomes) if (d.move) for (const ph of [-1, 1]) assert.equal(collides(P.boxes, d.x + ph * d.move.amp, 0.01, d.z, MOVE.standHeight), false);
+  assert.ok(P.pads.length >= 6);
+  assert.ok(Math.max(...P.boxes.filter((b) => b.type === 'building').map((b) => b.y1)) >= 20);
+});
+
+test('practice room: bots + dummies exist, room never ends, only humans count for capacity/emptiness', () => {
+  const h = harness(); const room = h.rooms.createRoom('practice', 'hard');
+  const bots = [...room.players.values()].filter((p) => p.bot === 'bot'), dummies = [...room.players.values()].filter((p) => p.bot === 'dummy');
+  assert.equal(bots.length, 7); assert.equal(dummies.length, 6);
+  assert.ok(room.isEmpty());
+  const a = room.addPlayer({ name: 'Me', socketId: 'sa' });
+  for (let i = 0; i < 3; i++) room.addPlayer({ name: 'F' + i, socketId: 'x' + i });
+  assert.throws(() => room.addPlayer({ name: 'no', socketId: 'z' }), /room_full/);
+  assert.equal(room.timeLeft(), -1);
+  h.advance(GAME.matchDuration * 1000 + 5000, 100);
+  assert.equal(room.state, 'live', 'practice must not end');
+  assert.throws(() => room.setMode('ffa'), /map_locked/);
+  assert.ok(a);
+});
+
+test('practice bots: wander without leaving the map or clipping, shoot back, take damage and respawn; dummies move', () => {
+  const h = harness({ rng: undefined }); const room = h.rooms.createRoom('practice', 'hard');
+  const me = room.addPlayer({ name: 'Me', socketId: 'sa' });
+  me.protectUntil = 0; Object.assign(me, { x: 0, y: 0, z: -17 });
+  const P = room.map; let minHp = GAME.maxHealth; let moved = false;
+  const d0 = [...room.players.values()].find((p) => p.bot === 'dummy' && p.home.move);
+  const x0 = d0.x;
+  for (let i = 0; i < 30 * 40; i++) {
+    h.advance(33);
+    if (me.alive) { me.hp = Math.max(me.hp, 0); minHp = Math.min(minHp, me.hp); }
+    for (const p of room.players.values()) if (p.bot === 'bot' && p.alive) {
+      assert.ok(Math.abs(p.x) <= P.half && Math.abs(p.z) <= P.half && p.y > -0.5, `bot out of bounds ${p.x},${p.y},${p.z}`);
+      assert.equal(collides(P.boxes, p.x, p.y + 0.05, p.z, 1.7, MOVE.radius - 0.1), false, `bot inside geometry at ${p.x},${p.y},${p.z}`);
+    }
+    if (Math.abs(d0.x - x0) > 1) moved = true;
+  }
+  assert.ok(moved, 'moving dummy did not move');
+  assert.ok(minHp < GAME.maxHealth || !me.alive, 'hard bots never hurt a player standing in the open');
+  // kill a dummy -> it respawns
+  const dummy = [...room.players.values()].find((p) => p.bot === 'dummy');
+  dummy.protectUntil = 0; room.kill(dummy, me, { w: 0 });
+  assert.equal(dummy.alive, false);
+  h.advance(2000);
+  assert.equal(dummy.alive, true);
+});
+
+test('trampoline pad launches a grounded human up (server decides) and the launch passes movement validation', () => {
+  const h = harness(); const room = h.rooms.createRoom('practice', 'easy');
+  const a = room.addPlayer({ name: 'Me', socketId: 'sa' });
+  const pad = room.map.pads[0];
+  Object.assign(a, { x: (pad.x0 + pad.x1) / 2, y: pad.y1, z: (pad.z0 + pad.z1) / 2, cf: 0 });
+  a.history = []; a.lastInputAt = h.now();
+  h.advance(100);
+  const l = h.events('launch', 'sa')[0];
+  assert.ok(l && l.d.vy === GAME.pad.up, 'no pad launch');
+  // simulate the client flying up and landing on the building roof next to the pad
+  const s = createMoveState(a.x, a.y, a.z); s.vy = GAME.pad.up; s.onGround = false;
+  const corr0 = a.corrId; let peak = 0;
+  for (let i = 0; i < 180; i++) {
+    stepMove(s, { yaw: 0 }, 1 / 60, room.map.boxes); peak = Math.max(peak, s.y);
+    if (i % 2 === 1) { h.advance(33); room.handleInput(a, { x: s.x, y: s.y, z: s.z, yaw: 0, pitch: 0, f: s.onGround ? 0 : 4, ack: a.corrId }); }
+  }
+  assert.equal(a.corrId, corr0, 'server rubber-banded the trampoline jump');
+  assert.ok(peak > 11, `peak ${peak}`);
+});

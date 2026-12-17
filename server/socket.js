@@ -43,9 +43,10 @@ export function attachSocket(io, rooms, opts = {}) {
       if (ctx.player) leaveRoom(true);
       const name = sanitizeName(data && data.name);
       const mode = data && MODES[data.mode] ? data.mode : 'ffa';
+      const skill = data && ['easy', 'normal', 'hard'].includes(data.skill) ? data.skill : 'easy';
       let room, player;
       try {
-        room = rooms.createRoom(mode);
+        room = rooms.createRoom(mode, skill);
         player = room.addPlayer({ name, socketId: socket.id });
       } catch (e) { return reply(ack, { ok: false, error: e.code || 'server_error' }); }
       bind(room, player);

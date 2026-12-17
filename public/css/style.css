@@ -162,9 +162,3 @@ body.touch .dn { font-size: 20px; }
   .tabs button { padding: 7px 9px; font-size: 13px; }
 }
 @media (max-height: 520px) { .overlay { place-items: start center; } .menu-card { margin: 8px 0; } .tab { min-height: 0; } }
-
-.practice-entry { margin-top: 14px; padding: 14px; border: 1px solid rgba(56,214,255,.35); border-radius: 12px; background: rgba(56,214,255,.08); }
-.practice-entry h3 { margin: 0 0 5px; }
-.practice-entry .hint { margin: 0 0 10px; }
-#practiceStats { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border: 1px solid rgba(56,214,255,.5); border-radius: 10px; background: rgba(8,14,28,.78); color: #dffaff; font: 600 13px var(--display); letter-spacing: .06em; white-space: nowrap; }
-#practiceStats b { color: #ffd23f; }

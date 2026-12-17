@@ -3,9 +3,10 @@
 // fire in this direction"); they can never send damage or health.
 
 import { randomBytes } from 'node:crypto';
-import { GAME, MODES, MOVE, WEAPONS, WEAPON_ORDER, weaponBySlot, falloffMult, F } from '../shared/config.js';
-import { ARENA } from '../shared/arena.js';
-import { collides } from '../shared/movement.js';
+import { GAME, MODES, MOVE, WEAPONS, WEAPON_ORDER, BOT_SKILLS, weaponBySlot, falloffMult, F } from '../shared/config.js';
+import { MAPS } from '../shared/maps.js';
+import { populateBots, thinkBot, newAi } from './bots.js';
+import { collides, createMoveState } from '../shared/movement.js';
 import { rayAABB, raycastWorld, NORMALS } from '../shared/ray.js';
 import { isNum, clamp, vec3 } from './validate.js';
 
@@ -31,6 +32,9 @@ export class GameRoom {
     this.graceMs = opts.reconnectGraceMs ?? 30000;
     this.modeId = MODES[opts.modeId] ? opts.modeId : 'ffa';
     this.mode = MODES[this.modeId];
+    this.mapId = this.mode.map || 'arena';
+    this.map = MAPS[this.mapId];
+    this.skillCfg = BOT_SKILLS[opts.skill] || BOT_SKILLS.easy;
     this.players = new Map();
     this.nextPlayerId = 1;
     this.hostId = null;
@@ -43,34 +47,48 @@ export class GameRoom {
     this.lastSecond = 0;
     this.emptySince = this.now();
     this.lastResult = null;
+    if (this.mode.bots) populateBots(this);
   }
 
   // ---------------------------------------------------------------- helpers
   broadcast(ev, data) { this.transport.toRoom(this.code, ev, data); }
   send(p, ev, data) { if (p && p.connected && p.socketId) this.transport.toSocket(p.socketId, ev, data); }
   maxPlayers() { return Math.min(this.mode.maxPlayers, this.maxPlayersCfg); }
-  connectedPlayers() { return [...this.players.values()].filter((p) => p.connected); }
+  connectedPlayers() { return [...this.players.values()].filter((p) => p.connected && !p.bot); }   // humans only
+  activePlayers() { return [...this.players.values()].filter((p) => p.connected); }                // humans + bots
   playerByToken(token) { for (const p of this.players.values()) if (p.token === token) return p; return null; }
   eye(p) { return p.y + ((p.cf & (F.SLIDE | F.LOW)) ? GAME.eyeLow : GAME.eyeStand); }
   hitHeight(p) { return (p.cf & (F.SLIDE | F.LOW)) ? MOVE.slideHeight : MOVE.standHeight; }
 
   // ---------------------------------------------------------------- membership
   addPlayer({ name, socketId }) {
-    if (this.players.size >= this.maxPlayers()) throw new RoomError('room_full');
+    if (this.connectedPlayers().length + [...this.players.values()].filter((q) => !q.bot && !q.connected).length >= this.maxPlayers()) throw new RoomError('room_full');
     const id = this.nextPlayerId++;
-    const p = {
-      id, token: randomBytes(12).toString('hex'), name, socketId, connected: true, disconnectedAt: 0,
-      team: -1, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, cf: 0, alive: false, hp: GAME.maxHealth,
-      weapon: 0, ammo: {}, reload: null, nextFireAt: 0, kills: 0, deaths: 0, score: 0, ping: 0,
-      protectUntil: 0, respawnAt: 0, corrId: 0, lastInputAt: 0, moveBudget: 0, upBudget: 0,
-      history: [], dirty: true, lastDamageAt: 0, regen: {}, rejects: 0, grenadeUses: WEAPONS.grenade.uses,
-    };
+    const p = this.newPlayer(id, name, socketId);
     p.team = this.pickTeam();
     this.players.set(id, p);
     if (this.hostId === null || !this.players.get(this.hostId)?.connected) this.hostId = id;
     this.emptySince = null;
     this.spawnPlayer(p, { silent: true });
     this.broadcastPlayers();
+    return p;
+  }
+
+  newPlayer(id, name, socketId) {
+    return {
+      id, token: randomBytes(12).toString('hex'), name, socketId, connected: true, disconnectedAt: 0,
+      team: -1, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, cf: 0, alive: false, hp: GAME.maxHealth,
+      weapon: 0, ammo: {}, reload: null, nextFireAt: 0, kills: 0, deaths: 0, score: 0, ping: 0,
+      protectUntil: 0, respawnAt: 0, corrId: 0, lastInputAt: 0, moveBudget: 0, upBudget: 0,
+      history: [], dirty: true, lastDamageAt: 0, regen: {}, rejects: 0, grenadeUses: WEAPONS.grenade.uses,
+    };
+  }
+
+  addBot(kind, name, home) {
+    const p = this.newPlayer(this.nextPlayerId++, name, null);
+    p.bot = kind; p.home = home; p.ai = newAi(); p.ms = null; p.token = null;
+    this.players.set(p.id, p);
+    this.spawnPlayer(p, { silent: true });
     return p;
   }
 
@@ -123,8 +141,9 @@ export class GameRoom {
   }
 
   pickSpawn(p) {
-    const others = this.connectedPlayers().filter((q) => q !== p && q.alive);
-    const scored = ARENA.spawns.map((s) => {
+    const others = this.activePlayers().filter((q) => q !== p && q.alive);
+    const list = p.bot ? (this.map.botSpawns || this.map.spawns) : this.map.spawns;
+    const scored = list.map((s) => {
       let md = Infinity;
       for (const q of others) md = Math.min(md, Math.hypot(q.x - s.x, q.z - s.z));
       return { s, md };
@@ -135,7 +154,7 @@ export class GameRoom {
   }
 
   spawnPlayer(p, { silent = false } = {}) {
-    const sp = this.pickSpawn(p);
+    const sp = p.bot === 'dummy' ? { x: p.home.x, y: p.home.y || 0, z: p.home.z, yaw: Math.PI } : this.pickSpawn(p);
     const t = this.now();
     Object.assign(p, {
       x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw, pitch: 0, cf: 0, alive: true, hp: GAME.maxHealth,
@@ -143,6 +162,8 @@ export class GameRoom {
       lastInputAt: t, moveBudget: MOVE.maxHorizontalSpeed * 0.3, upBudget: 2.2, history: [], dirty: true, regen: {},
     });
     p.corrId++;
+    if (p.bot === 'dummy') p.protectUntil = t + 300;
+    if (p.bot) p.ms = createMoveState(p.x, p.y, p.z);
     const payload = this.spawnPayload(p);
     if (!silent) { this.send(p, 'respawn', payload); this.broadcast('spawned', { id: p.id }); }
     return payload;
@@ -157,7 +178,7 @@ export class GameRoom {
 
   // ---------------------------------------------------------------- views
   playersList() {
-    return [...this.players.values()].map((p) => ({ id: p.id, n: p.name, t: p.team, k: p.kills, d: p.deaths, s: p.score, p: Math.round(p.ping), c: p.connected ? 1 : 0 }));
+    return [...this.players.values()].map((p) => ({ id: p.id, n: p.name, t: p.team, k: p.kills, d: p.deaths, s: p.score, p: Math.round(p.ping), c: p.connected ? 1 : 0, b: p.bot === 'dummy' ? 2 : p.bot ? 1 : 0 }));
   }
   roomInfo() {
     return { hostId: this.hostId, mode: this.modeId, state: this.state, scoreLimit: this.mode.scoreLimit, players: this.playersList(), teamScores: this.teamScores, max: this.maxPlayers() };
@@ -167,9 +188,10 @@ export class GameRoom {
     const flags = (p.cf & 31) | (p.alive ? F.ALIVE : 0) | (p.reload ? F.RELOAD : 0);
     return [p.id, r2(p.x), r2(p.y), r2(p.z), r3(p.yaw), r3(p.pitch), flags, Math.round(p.hp), p.weapon];
   }
-  fullSnapshot() { return { t: this.now(), p: this.connectedPlayers().map((p) => this.snapEntry(p)) }; }
+  fullSnapshot() { return { t: this.now(), p: this.activePlayers().map((p) => this.snapEntry(p)) }; }
   timeLeft() {
     const t = this.now();
+    if (this.mode.endless && this.state === 'live') return -1;
     return Math.max(0, Math.ceil(((this.state === 'live' ? this.matchEndsAt : this.nextMatchAt) - t) / 1000));
   }
   joinPayload(p) {
@@ -191,16 +213,17 @@ export class GameRoom {
     const dt = clamp((t - p.lastInputAt) / 1000, 0, 0.5);
     p.lastInputAt = t;
     p.moveBudget = Math.min(p.moveBudget + dt * MOVE.maxHorizontalSpeed, MOVE.maxHorizontalSpeed * 0.3);
-    p.upBudget = Math.min(p.upBudget + dt * 18, 2.2);
+    const boost = t < (p.boostUntil || 0);
+    p.upBudget = Math.min(p.upBudget + dt * (boost ? 34 : 18), boost ? 6 : 2.2);
     const dx = m.x - p.x, dz = m.z - p.z, dy = m.y - p.y, dh = Math.hypot(dx, dz);
     const f = (m.f | 0) & 31;
     const h = (f & (F.SLIDE | F.LOW)) ? MOVE.slideHeight : MOVE.standHeight;
     let bad = false;
-    if (Math.abs(m.x) > ARENA.half || Math.abs(m.z) > ARENA.half || m.y < -3 || m.y > 40) bad = true;
+    if (Math.abs(m.x) > this.map.half || Math.abs(m.z) > this.map.half || m.y < -3 || m.y > 40) bad = true;
     else if (dh > p.moveBudget + 1e-6) bad = true;                           // speed hack / teleport
     else if (dy > 0 && dy > p.upBudget + 1e-6) bad = true;                   // fly hack
     else if (dy < 0 && -dy > 60 * Math.max(dt, 0.016) + 1.5) bad = true;     // faster than terminal fall
-    else if (collides(ARENA.boxes, m.x, m.y + 0.03, m.z, h - 0.06, R - 0.06)) bad = true; // inside a wall
+    else if (collides(this.map.boxes, m.x, m.y + 0.03, m.z, h - 0.06, R - 0.06)) bad = true; // inside a wall
     if (bad) {
       p.rejects++;
       p.corrId++;
@@ -304,14 +327,14 @@ export class GameRoom {
     const rewindT = t - clamp(p.ping / 2 + GAME.interpDelayMs, 0, GAME.rewindMaxMs);   // lag compensation
     const targets = [];
     for (const q of this.players.values()) {
-      if (q === p || !q.connected || !q.alive) continue;
+      if (q === p || !q.connected || !q.alive || (p.bot && q.bot)) continue;
       targets.push({ q, pos: this.positionAt(q, rewindT), h: this.hitHeight(q) });
     }
     const ends = [], recs = new Map();
     for (let i = 0; i < W.pellets; i++) {
       const [px, py, pz] = this.perturb(dx, dy, dz, spread);
       let tEnd = W.maxRange, type = 0, nrm = -1;
-      const wh = raycastWorld(ARENA.boxes, ox, oy, oz, px, py, pz, W.maxRange);
+      const wh = raycastWorld(this.map.boxes, ox, oy, oz, px, py, pz, W.maxRange);
       if (wh) { tEnd = wh.t; type = 1; nrm = wh.n; }
       let hit = null;
       for (const tg of targets) {
@@ -343,7 +366,7 @@ export class GameRoom {
     const [px, py, pz] = this.perturb(dx, dy, dz, (p.cf & F.ADS) ? W.adsSpread : W.spread);
     const proj = { id: this.nextProjId++, owner: p.id, x: o[0] + px * 0.5, y: o[1] + py * 0.5, z: o[2] + pz * 0.5, dx: px, dy: py, dz: pz, speed: W.speed, born: t, slot: p.weapon, W };
     // rocket fired straight into a wall: explode right there
-    const wh = raycastWorld(ARENA.boxes, o[0], o[1], o[2], px, py, pz, 0.6);
+    const wh = raycastWorld(this.map.boxes, o[0], o[1], o[2], px, py, pz, 0.6);
     this.broadcast('proj:spawn', { id: proj.id, o: [r2(o[0]), r2(o[1]), r2(o[2])], d: [r3(px), r3(py), r3(pz)], s: W.speed, w: proj.slot, own: p.id });
     if (wh) { this.explode(proj, o[0] + px * wh.t, o[1] + py * wh.t, o[2] + pz * wh.t, wh.n); return; }
     this.projectiles.push(proj);
@@ -351,13 +374,14 @@ export class GameRoom {
 
   launchPlayer(p, vx, vy, vz) {
     p.upBudget = 3.5; p.moveBudget = MOVE.maxHorizontalSpeed * 0.3;      // the launch is legitimate movement
+    p.boostUntil = this.now() + 1800;
     this.send(p, 'launch', { vx: r2(vx), vy: r2(vy), vz: r2(vz) });
   }
 
   fireGrenade(p, W, o, dx, dy, dz, t) {
     const pr = { id: this.nextProjId++, kind: 'grenade', owner: p.id, x: o[0] + dx * 0.5, y: o[1] + dy * 0.5 - 0.1, z: o[2] + dz * 0.5,
       vx: dx * W.speed, vy: dy * W.speed + 3, vz: dz * W.speed, dx: 0, dy: 0, dz: 0, born: t, slot: p.weapon, W, fuse: W.fuse };
-    const wh = raycastWorld(ARENA.boxes, o[0], o[1], o[2], dx, dy, dz, 0.7);   // thrown into a wall: drop at the wall
+    const wh = raycastWorld(this.map.boxes, o[0], o[1], o[2], dx, dy, dz, 0.7);   // thrown into a wall: drop at the wall
     if (wh) { pr.x = o[0] + dx * Math.max(0, wh.t - 0.2); pr.y = o[1] + dy * Math.max(0, wh.t - 0.2); pr.z = o[2] + dz * Math.max(0, wh.t - 0.2); pr.vx = pr.vy = pr.vz = 0; }
     this.broadcast('proj:spawn', { id: pr.id, o: [r2(o[0]), r2(o[1]), r2(o[2])], d: [r3(dx), r3(dy), r3(dz)], s: W.speed, w: p.weapon, own: p.id, g: 1 });
     this.projectiles.push(pr);
@@ -368,7 +392,7 @@ export class GameRoom {
     const sp = Math.hypot(pr.vx, pr.vy, pr.vz), dist = sp * dt;
     if (dist > 1e-6) {
       const dx = pr.vx / sp, dy = pr.vy / sp, dz = pr.vz / sp;
-      const wh = raycastWorld(ARENA.boxes, pr.x, pr.y, pr.z, dx, dy, dz, dist + 0.1);
+      const wh = raycastWorld(this.map.boxes, pr.x, pr.y, pr.z, dx, dy, dz, dist + 0.1);
       if (wh && wh.t <= dist + 0.1) {
         const n = NORMALS[wh.n] || [0, 1, 0], back = Math.max(0, wh.t - 0.06);
         pr.x += dx * back; pr.y += dy * back; pr.z += dz * back;
@@ -390,7 +414,7 @@ export class GameRoom {
       const vx = pos.x - ox, vy = pos.y + h * 0.5 - oy, vz = pos.z - oz, dist = Math.hypot(vx, vy, vz);
       if (dist > W.range + 0.6 || dist < 1e-6) continue;
       if ((vx * dx + vy * dy + vz * dz) / dist < W.arc) continue;                    // must be in front of you
-      const wh = raycastWorld(ARENA.boxes, ox, oy, oz, vx / dist, vy / dist, vz / dist, dist);
+      const wh = raycastWorld(this.map.boxes, ox, oy, oz, vx / dist, vy / dist, vz / dist, dist);
       if (wh && wh.t < dist - 0.5) continue;                                          // not through walls
       const dmg = W.damage;
       const res = this.applyDamage(q, p, dmg, { w: p.weapon, head: false });
@@ -407,7 +431,7 @@ export class GameRoom {
       if (pr.kind === 'grenade') { this.stepGrenade(pr, dt, t); continue; }
       const dist = pr.speed * dt;
       let tHit = dist, kind = 0, nrm = -1;
-      const wh = raycastWorld(ARENA.boxes, pr.x, pr.y, pr.z, pr.dx, pr.dy, pr.dz, dist);
+      const wh = raycastWorld(this.map.boxes, pr.x, pr.y, pr.z, pr.dx, pr.dy, pr.dz, dist);
       if (wh) { tHit = wh.t; kind = 1; nrm = wh.n; }
       for (const q of this.players.values()) {
         if (!q.connected || !q.alive) continue;
@@ -440,7 +464,7 @@ export class GameRoom {
       if (d > W.radius) continue;
       const mx = q.x, my = q.y + h / 2, mz = q.z, dd = Math.hypot(mx - ex, my - ey, mz - ez);
       if (dd > 0.4) {                                                       // blocked by walls? (line of sight to body centre)
-        const wh = raycastWorld(ARENA.boxes, ex, ey, ez, (mx - ex) / dd, (my - ey) / dd, (mz - ez) / dd, dd);
+        const wh = raycastWorld(this.map.boxes, ex, ey, ez, (mx - ex) / dd, (my - ey) / dd, (mz - ez) / dd, dd);
         if (wh && wh.t < dd - 0.25) continue;
       }
       let dmg = W.damage * (W.splashMin + (1 - W.splashMin) * (1 - d / W.radius));
@@ -476,7 +500,7 @@ export class GameRoom {
   kill(victim, attacker, info = {}) {
     const t = this.now();
     victim.alive = false; victim.deaths++; victim.reload = null; victim.dirty = true;
-    victim.respawnAt = t + GAME.respawnDelay * 1000;
+    victim.respawnAt = t + (victim.bot === 'dummy' ? 1500 : GAME.respawnDelay * 1000);
     const suicide = !attacker || attacker === victim;
     if (!suicide) {
       attacker.kills++; attacker.score++;
@@ -494,6 +518,7 @@ export class GameRoom {
   checkWin() {
     if (this.state !== 'live') return;
     const lim = this.mode.scoreLimit;
+    if (!lim) return;                                   // practice: never ends
     const hit = this.mode.teams ? Math.max(...this.teamScores) >= lim : [...this.players.values()].some((p) => p.score >= lim);
     if (hit) this.endMatch();
   }
@@ -529,12 +554,13 @@ export class GameRoom {
       for (const p of list) p.team = i++ % 2;
     }
     for (const p of list) if (p.connected) this.spawnPlayer(p);
-    this.broadcast('match:start', { ...this.roomInfo(), left: GAME.matchDuration });
+    this.broadcast('match:start', { ...this.roomInfo(), left: this.mode.endless ? -1 : GAME.matchDuration });
   }
 
   setMode(modeId) {
     if (!MODES[modeId]) throw new RoomError('bad_mode');
-    if (this.players.size > Math.min(MODES[modeId].maxPlayers, this.maxPlayersCfg)) throw new RoomError('too_many_players');
+    if ((MODES[modeId].map || 'arena') !== this.mapId) throw new RoomError('map_locked');       // the map is fixed when the room is created
+    if (this.connectedPlayers().length > Math.min(MODES[modeId].maxPlayers, this.maxPlayersCfg)) throw new RoomError('too_many_players');
     this.modeId = modeId; this.mode = MODES[modeId];
     this.startMatch();
   }
@@ -545,7 +571,7 @@ export class GameRoom {
     for (const p of [...this.players.values()]) {
       if (!p.connected && t - p.disconnectedAt > this.graceMs) this.removePlayer(p.id);
     }
-    if (this.state === 'live' && t >= this.matchEndsAt) this.endMatch();
+    if (this.state === 'live' && !this.mode.endless && t >= this.matchEndsAt) this.endMatch();
     else if (this.state === 'ended' && t >= this.nextMatchAt) this.startMatch();
 
     for (const p of this.players.values()) {
@@ -554,10 +580,12 @@ export class GameRoom {
         if (this.state === 'live' && t >= p.respawnAt) this.spawnPlayer(p);
         continue;
       }
+      if (p.bot) { thinkBot(this, p, dt, t); continue; }
       this.tickReload(p, t);
       this.tickRegen(p, t, dt);
     }
     this.stepProjectiles(dt);
+    this.checkPads(t);
 
     const entries = [];
     for (const p of this.players.values()) if (p.connected && p.dirty) { entries.push(this.snapEntry(p)); p.dirty = false; }
@@ -566,6 +594,25 @@ export class GameRoom {
     if (t - this.lastSecond >= 1000) {
       this.lastSecond = t;
       this.broadcast('match:time', { s: this.state, r: this.timeLeft() });
+    }
+  }
+
+  // trampolines (practice arena): standing on a pad launches you; the server decides so everyone agrees
+  checkPads(t) {
+    const pads = this.map.pads;
+    if (!pads || !pads.length) return;
+    for (const p of this.players.values()) {
+      if (!p.connected || !p.alive || p.bot === 'dummy' || t < (p.padCd || 0)) continue;
+      const grounded = p.bot ? !!(p.ms && p.ms.onGround) : !(p.cf & F.AIR);
+      if (!grounded) continue;
+      for (const pd of pads) {
+        if (p.x > pd.x0 - 0.2 && p.x < pd.x1 + 0.2 && p.z > pd.z0 - 0.2 && p.z < pd.z1 + 0.2 && Math.abs(p.y - pd.y1) < 0.15) {
+          p.padCd = t + GAME.pad.cooldown * 1000;
+          if (p.bot) { p.ms.vy = GAME.pad.up; p.ms.onGround = false; } else this.launchPlayer(p, 0, GAME.pad.up, 0);
+          this.broadcast('pad', { x: r2(p.x), y: r2(p.y), z: r2(p.z) });
+          break;
+        }
+      }
     }
   }
 

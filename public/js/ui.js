@@ -10,7 +10,7 @@ const fmtTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}
 const ERRORS = {
   room_not_found: 'That room does not exist (or the server restarted). Check the code.', bad_code: 'Enter the 5-letter room code.',
   room_full: 'That room is full.', server_full: 'The server is full right now. Try again in a minute.', timeout: 'The server did not answer. Try again.',
-  server_error: 'Something went wrong on the server.', not_host: 'Only the host can do that.', too_many_players: 'Too many players for that mode.',
+  server_error: 'Something went wrong on the server.', map_locked: 'Practice rooms cannot change to other modes. Create a new room instead.', not_host: 'Only the host can do that.', too_many_players: 'Too many players for that mode.',
 };
 export const errText = (e) => ERRORS[e] || 'Could not connect.';
 
@@ -33,7 +33,6 @@ export class UI {
     $('codeInput').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
     $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
     $('createBtn').onclick = () => { audio.unlock(); audio.play('click'); h.onCreate($('nameInput').value, $('modeSelect').value); };
-    $('practiceBtn').onclick = () => { audio.unlock(); audio.play('click'); h.onPractice?.(); };
     $('joinBtn').onclick = () => { audio.unlock(); audio.play('click'); h.onJoin($('nameInput').value, $('codeInput').value); };
     $('menuSettingsBtn').onclick = () => { this.menuOpenedSettings = true; this.showPause(true, 'gameplay'); };
     $('resumeBtn').onclick = () => { audio.play('click'); h.onResume(); };
@@ -114,9 +113,8 @@ export class UI {
     $('pause').hidden = !on;
     if (on) {
       this.tab(tab || (this.inRoom ? 'room' : 'gameplay'));
-      $('resumeBtn').textContent = (this.inRoom || this.practiceMode) ? 'Resume' : 'Back';
-      $('leaveBtn').style.display = (this.inRoom || this.practiceMode) ? '' : 'none';
-      $('leaveBtn').textContent = this.practiceMode ? 'Exit practice' : 'Leave room';
+      $('resumeBtn').textContent = this.inRoom ? 'Resume' : 'Back';
+      $('leaveBtn').style.display = this.inRoom ? '' : 'none';
       for (const b of document.querySelectorAll('#pauseTabs button')) if (b.dataset.tab === 'room') b.style.display = this.inRoom ? '' : 'none';
     }
   }
@@ -127,9 +125,9 @@ export class UI {
   renderRoom(info, code, myId) {
     this.inRoom = true; this.teams = !!MODES[info.mode]?.teams;
     $('roomCodeBig').textContent = code; $('roomCodeHud').textContent = code;
-    $('roomMeta').textContent = `${MODES[info.mode]?.label || ''} · ${info.players.filter((p) => p.c).length}/${info.max} players · first to ${info.scoreLimit}`;
+    $('roomMeta').textContent = `${MODES[info.mode]?.label || ''} · ${info.players.filter((p) => p.c).length}/${info.max} players · ${info.scoreLimit ? 'first to ' + info.scoreLimit : 'practice, no time limit'}`;
     const list = $('playerList'); list.textContent = '';
-    for (const p of info.players) {
+    for (const p of info.players.filter((q) => q.b !== 2)) {
       const r = document.createElement('div'); r.className = 'prow';
       const sw = document.createElement('i'); sw.className = 'sw'; sw.style.background = p.t >= 0 ? TEAM_COLORS[p.t] : '#8fa3c7';
       const n = document.createElement('span'); n.className = 'grow'; n.textContent = p.n + (p.id === myId ? ' (you)' : '');
@@ -160,18 +158,18 @@ export class UI {
     [...host.children].forEach((c, i) => c.classList.toggle('on', i === slot));
   }
   setScope(on) { $('scope').classList.toggle('on', on); $('crosshair').style.display = on ? 'none' : ''; }
-  setTimer(sec, state) { $('timer').textContent = fmtTime(sec); $('matchStatus').textContent = state === 'ended' ? 'Match over' : ''; }
+  setTimer(sec, state) { $('timer').textContent = sec < 0 ? '∞' : fmtTime(sec); $('matchStatus').textContent = state === 'ended' ? 'Match over' : ''; }
   setScores(info, myId) {
     const me = info.players.find((p) => p.id === myId);
     if (MODES[info.mode]?.teams) {
       $('scoreLeft').innerHTML = `<b style="color:${TEAM_COLORS[0]}">${info.teamScores[0]}</b>Red`;
       $('scoreRight').innerHTML = `<b style="color:${TEAM_COLORS[1]}">${info.teamScores[1]}</b>Blue`;
     } else {
-      const rival = info.players.filter((p) => p.id !== myId && p.c).sort((a, b) => b.s - a.s)[0];
+      const rival = info.players.filter((p) => p.id !== myId && p.c && p.b !== 2).sort((a, b) => b.s - a.s)[0];
       $('scoreLeft').innerHTML = `<b>${me ? me.s : 0}</b>${me ? esc(me.n) : 'You'}`;
       $('scoreRight').innerHTML = rival ? `<b>${rival.s}</b>${esc(rival.n)}` : '<b>-</b>Waiting for players';
     }
-    if (info.state === 'live') $('matchStatus').textContent = `First to ${info.scoreLimit}`;
+    if (info.state === 'live') $('matchStatus').textContent = info.scoreLimit ? `First to ${info.scoreLimit}` : 'Practice - no time limit';
   }
   addKill(k, myId, names) {
     const feed = $('killfeed'), row = document.createElement('div');
@@ -204,7 +202,7 @@ export class UI {
   renderScoreboard(info, myId) {
     const teams = !!MODES[info.mode]?.teams;
     $('sbTitle').textContent = `${MODES[info.mode]?.label || ''} · first to ${info.scoreLimit}` + (teams ? ` · Red ${info.teamScores[0]} – Blue ${info.teamScores[1]}` : '');
-    const rows = [...info.players].sort((a, b) => (teams ? a.t - b.t : 0) || b.s - a.s || a.d - b.d);
+    const rows = [...info.players].filter((p) => p.b !== 2).sort((a, b) => (teams ? a.t - b.t : 0) || b.s - a.s || a.d - b.d);
     const t = $('sbTable');
     t.innerHTML = '<tr><th>Player</th><th>Elims</th><th>Deaths</th><th>K/D</th><th>Ping</th></tr>' + rows.map((p) =>
       `<tr class="${p.id === myId ? 'me' : ''}"><td><i class="sw" style="background:${p.t >= 0 ? TEAM_COLORS[p.t] : '#8fa3c7'}"></i>${esc(p.n)}</td><td>${p.k}</td><td>${p.d}</td><td>${p.d ? (p.k / p.d).toFixed(2) : p.k.toFixed(2)}</td><td>${p.c ? p.p : '…'}</td></tr>`).join('');

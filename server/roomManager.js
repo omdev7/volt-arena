@@ -30,11 +30,11 @@ export class RoomManager {
     throw new RoomError('no_code');
   }
 
-  createRoom(modeId) {
+  createRoom(modeId, skill) {
     if (this.rooms.size >= this.maxRooms) throw new RoomError('server_full');
     const code = this.makeCode();
     const room = new GameRoom(code, this.transport, {
-      now: this.now, rng: this.rng, modeId, maxPlayers: this.maxPlayersPerRoom, reconnectGraceMs: this.graceMs,
+      now: this.now, rng: this.rng, modeId, skill, maxPlayers: this.maxPlayersPerRoom, reconnectGraceMs: this.graceMs,
     });
     this.rooms.set(code, room);
     return room;

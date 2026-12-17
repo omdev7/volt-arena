@@ -106,7 +106,7 @@ export function buildArena() {
   }
   const spawns = pts.map(([x, z]) => ({ x, y: 0, z, yaw: Math.atan2(x, z) }));
 
-  return { boxes, spawns, half: ARENA_HALF };
+  return { id: 'arena', boxes, spawns, half: ARENA_HALF, pads: [] };
 }
 
 export const ARENA = buildArena();

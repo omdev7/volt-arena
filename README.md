@@ -17,6 +17,9 @@ A fast first-person arena shooter you play in the browser with friends. Real onl
 | UI | timer, scores, scoreboard (hold Tab), ammo, health, crosshair, settings (sensitivity, FOV, volume x3, quality, crosshair editor), saved locally |
 | Audio | every sound is synthesised in the browser (original, no files); ambience + music; positional 3D sound for other players |
 
+## Practice Arena (bots, buildings, trampolines)
+Pick **Practice Arena (bots)** when creating a room (choose Easy/Normal/Hard bots). It is a separate map with tall buildings (6-24 m), **pink trampoline pads** that throw you about 12 m up (steer in the air to land on roofs; roof pads chain you higher), fighting bots that shoot back, and a **shooting range** at the north end with moving and static target dummies. It never ends, no score limit, friends can join with the code (up to 4 people). Bots do reduced damage on Easy/Normal.
+
 ## Controls
 `WASD` move · `Shift` sprint · `Space` jump · `C`/`Ctrl` slide · mouse aim · `LMB` fire · `RMB` aim/scope · `R` reload · `1-4`/wheel/`Q` weapons · `Tab` scoreboard · `Esc` menu.
 (Ctrl+W closes a browser tab – prefer `C` to slide while running forward.)
@@ -118,6 +121,3 @@ render.yaml    optional Render blueprint
 - *No sound:* browsers need a click first; click once. Check the volume sliders in Settings → Audio.
 - *"Room does not exist":* the code is wrong or the server restarted; create a new room.
 - *Low FPS:* Settings → Video → Medium/Low.
-
-## Practice Arena
-The main menu includes **Enter Practice Arena**, a local solo mode that does not create an online room. It includes moving training bots, moving aim targets, tall climbable blocks, and bounce pads. Use the normal movement and weapon controls; press `Esc` to pause and choose **Exit practice** to return to the main menu. Practice scores and accuracy are shown at the top of the screen. The bots are target dummies and do not attack the player.
