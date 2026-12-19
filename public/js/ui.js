@@ -157,6 +157,7 @@ export class UI {
     if (!host.children.length) WEAPON_ORDER.forEach((id, i) => { const s = document.createElement('div'); s.className = 'slot'; s.textContent = `${i + 1} ${WEAPONS[id].name}`; s.onclick = () => this.h.onSlot?.(i); host.appendChild(s); });
     [...host.children].forEach((c, i) => c.classList.toggle('on', i === slot));
   }
+  setHot(on) { $('crosshair').classList.toggle('hot', on); $('scope').classList.toggle('hot', on); }
   setScope(on) { $('scope').classList.toggle('on', on); $('crosshair').style.display = on ? 'none' : ''; }
   setTimer(sec, state) { $('timer').textContent = sec < 0 ? '∞' : fmtTime(sec); $('matchStatus').textContent = state === 'ended' ? 'Match over' : ''; }
   setScores(info, myId) {

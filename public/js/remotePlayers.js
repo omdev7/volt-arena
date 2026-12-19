@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GAME, F, WEAPON_ORDER, WEAPONS, TEAM_COLORS } from '/shared/config.js';
 import { buildWeapon } from './weaponModels.js';
 import { audio } from './audio.js';
+import { rayAABB, raycastWorld } from '/shared/ray.js';
 
 const skin = new THREE.MeshStandardMaterial({ color: 0xf0c8a0, roughness: 0.8 });
 const pants = new THREE.MeshStandardMaterial({ color: 0x2b3144, roughness: 0.8 });
@@ -131,6 +132,20 @@ export class RemotePlayers {
     const e = this.map.get(id); if (!e) return null;
     const w = e.weapons[WEAPON_ORDER[e.w >= 0 ? e.w : 0]];
     return w.muzzle.getWorldPosition(new THREE.Vector3());
+  }
+  /** true when the centre of the screen is over a living enemy (and no wall is in between) */
+  aimingAtEnemy(o, d, maxT, boxes, myTeam) {
+    let best = maxT;
+    const wh = raycastWorld(boxes, o.x, o.y, o.z, d.x, d.y, d.z, maxT);
+    if (wh) best = wh.t;
+    for (const e of this.map.values()) {
+      if (!e.alive || !e.last || !e.root.visible) continue;
+      if (this.teams && myTeam >= 0 && e.team === myTeam) continue;
+      const h = (e.flags & 3) ? 0.95 : 1.8, p = e.root.position;
+      const hit = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, p.x - 0.4, p.y, p.z - 0.4, p.x + 0.4, p.y + h, p.z + 0.4, best);
+      if (hit && hit.t < best) return true;
+    }
+    return false;
   }
   positionOf(id) { const e = this.map.get(id); return e && e.last ? e.last : null; }
 }

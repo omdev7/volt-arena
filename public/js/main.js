@@ -41,6 +41,8 @@ function goFullscreen() {
 }
 
 const perf = { t: 0, n: 0 };
+const aimDir = new THREE.Vector3();
+let hot = false;
 const G = { inRoom: false, code: '', me: null, info: null, killer: null, leaving: false };
 
 // ------------------------------------------------------------------ renderer / quality
@@ -268,6 +270,14 @@ function frame(now) {
     combat.update(dt);
     if (!player.alive) { lookAtKiller(dt); vm.hidden = true; } else if (!player.locked) vm.hidden = false;
     player.applyCamera(dt, vm.adsAmount, combat.W.adsZoom, fx.shakeAmt, !player.alive);
+    let nowHot = false;
+    const Wp = combat.W;
+    if (player.alive && player.locked && Wp.type !== 'grenade' && G.info) {
+      const myTeam = G.info.players.find((p) => p.id === G.me.id)?.t ?? -1;
+      camera.getWorldDirection(aimDir);
+      nowHot = remote.aimingAtEnemy(camera.position, aimDir, Wp.type === 'melee' ? 3.4 : (Wp.maxRange || 250), player.boxes, myTeam);
+    }
+    if (nowHot !== hot) { hot = nowHot; ui.setHot(hot); }
     vm.update(dt, { ads: player.adsHeld && player.alive && player.locked, sprinting: player.s.sprinting && player.alive, sliding: player.s.sliding, onGround: player.s.onGround, speed: player.speed });
     netAcc += dt;
     if (netAcc >= 1 / 30) { netAcc = 0; sendInput(); }
