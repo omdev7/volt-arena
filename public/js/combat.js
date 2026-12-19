@@ -125,7 +125,7 @@ export class Combat {
     if (W.auto ? p.fireHeld : this.pendingFire) this.fire();
     this.pendingFire = false;
     const scoped = !!W.scoped && this.adsT > 0.85;
-    this.vm.hidden = scoped;
+    this.vm.hidden = false; this.vm.scoped = scoped;
     this.ui.setScope(scoped);
   }
 }

@@ -30,7 +30,7 @@ export class ViewModel {
     }
     this.id = null; this.sw = null; this.reload = null;
     this.adsT = 0; this.sprintT = 0; this.slideT = 0; this.kick = 0; this.phase = 0; this.t = 0;
-    this.flashT = 0; this.boltT = 99; this.pumpT = 99; this.swingT = 99; this.throwT = 99; this.nadeLoaded = true; this.rocketLoaded = true; this.hidden = false;
+    this.flashT = 0; this.boltT = 99; this.pumpT = 99; this.swingT = 99; this.throwT = 99; this.nadeLoaded = true; this.rocketLoaded = true; this.hidden = false; this.scoped = false; this.scopeT = 0;
   }
 
   resize(aspect) { this.camera.aspect = aspect; this.camera.updateProjectionMatrix(); }
@@ -121,6 +121,8 @@ export class ViewModel {
       const p = this.sw.t / this.sw.dur, low = p < 0.5 ? ease(p * 2) : 1 - ease((p - 0.5) * 2);
       py -= 0.32 * low; rx -= 0.9 * low; px += 0.06 * low;
     }
+    this.scopeT += ((this.scoped ? 1 : 0) - this.scopeT) * k(12);
+    py -= 0.115 * this.scopeT;                                   // scoped: only the lower part of the rifle shows at the bottom
     m.holder.position.set(px, py, pz);
     m.holder.rotation.set(rx, ry, rz);
     if (m.lhand) m.lhand.position.set(m.lhand.userData.base.x + lhx, m.lhand.userData.base.y + lhy, m.lhand.userData.base.z + lhz);

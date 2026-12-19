@@ -49,6 +49,10 @@ export class UI {
       if (k === 'fpsCap') { $('menuFps').value = String(settings.get('fpsCap')); document.querySelectorAll('#tab-video select')[1].value = String(settings.get('fpsCap')); }
     });
     this.applyCrosshair();
+    const sc = $('scope'), mk = (txt, x, y) => { const n = document.createElement('span'); n.className = 'scope-num'; n.textContent = txt; n.style.left = x; n.style.top = y; sc.appendChild(n); };
+    for (let i = 1; i <= 5; i++) { const o = i * 5.8; mk(i * 2, `calc(50% - ${o}vh)`, 'calc(50% - 2.6vh)'); mk(i * 2, `calc(50% + ${o}vh)`, 'calc(50% - 2.6vh)'); }
+    for (let i = 1; i <= 3; i++) mk(i * 2, 'calc(50% - 2.8vh)', `calc(50% - ${i * 5.8}vh)`);
+    const c = document.createElement('i'); c.className = 'sc'; sc.appendChild(c);
   }
 
   // ---------------------------------------------------------------- settings UI

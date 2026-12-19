@@ -168,13 +168,17 @@ body.touch .dn { font-size: 20px; }
 .scope-ring::after { content: ''; position: absolute; inset: -4.6vh; border-radius: 50%; border: .35vh solid transparent; border-top-color: rgba(255,255,255,.6); border-left-color: rgba(255,255,255,.35); transform: rotate(-20deg); }
 #scope .sx, #scope .sy { position: absolute; background-color: transparent; background-repeat: no-repeat; }
 #scope .sx { left: calc(50% - 31vh); width: 62vh; top: calc(50% - 7px); height: 14px;
-  background-image: linear-gradient(#050505, #050505), repeating-linear-gradient(90deg, #050505 0 1.5px, transparent 1.5px 3.1vh);
+  background-image: linear-gradient(#050505, #050505), repeating-linear-gradient(90deg, #050505 0 1.5px, transparent 1.5px 2.9vh);
   background-size: 100% 1.6px, 100% 12px; background-position: center, center; }
 #scope .sy { top: calc(50% - 31vh); height: 62vh; left: calc(50% - 7px); width: 14px;
-  background-image: linear-gradient(#050505, #050505), repeating-linear-gradient(180deg, #050505 0 1.5px, transparent 1.5px 3.1vh);
+  background-image: linear-gradient(#050505, #050505), repeating-linear-gradient(180deg, #050505 0 1.5px, transparent 1.5px 2.9vh);
   background-size: 1.6px 100%, 12px 100%; background-position: center, center; }
-#scope.hot .sx, #scope.hot .sy { filter: drop-shadow(0 0 3px #ff2020) saturate(0); background-image: linear-gradient(#ff2a2a, #ff2a2a), repeating-linear-gradient(90deg, #ff2a2a 0 1.5px, transparent 1.5px 3.1vh); }
-#scope.hot .sy { background-image: linear-gradient(#ff2a2a, #ff2a2a), repeating-linear-gradient(180deg, #ff2a2a 0 1.5px, transparent 1.5px 3.1vh); }
 /* crosshair turns red while it is over an enemy */
 .ch { background: var(--hot, var(--ch, #fff)); }
 #crosshair.hot { --hot: #ff2b2b; }
+
+.scope-num { position: absolute; transform: translate(-50%, -50%); font: 600 1.5vh/1 var(--body); color: #0a0a0a; pointer-events: none; }
+#scope .sc { display: none; position: absolute; left: 50%; top: 50%; width: 5vh; height: 5vh; transform: translate(-50%, -50%); }
+#scope .sc::before, #scope .sc::after { content: ''; position: absolute; background: #ff1f1f; box-shadow: 0 0 6px #ff1f1f; }
+#scope .sc::before { left: 0; right: 0; top: calc(50% - 1px); height: 2px; } #scope .sc::after { top: 0; bottom: 0; left: calc(50% - 1px); width: 2px; }
+#scope.hot .sc { display: block; }
